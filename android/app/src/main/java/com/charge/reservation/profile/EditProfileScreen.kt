@@ -1,6 +1,6 @@
-
 package com.charge.reservation.profile
 
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Patterns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -9,16 +9,21 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,28 +32,29 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.charge.reservation.R
 import com.charge.reservation.model.UserProfile
 
 /**
- * Allows an existing user to edit their personal information.
+ * Allows users to edit personal information and manage
+ * their profile picture.
  *
- * This screen collects changes and validates them before invoking
- * the save callback. Firestore operations are handled separately.
- *
- * @param profile current saved user profile
- * @param isSaving whether the save operation is running
- * @param saveError error returned by the repository
- * @param onSave callback for submitting validated profile changes
+ * Firestore operations are handled by the repository.
  */
 @Composable
 fun EditProfileScreen(
     profile: UserProfile,
     isSaving: Boolean,
     saveError: String,
+    onRemoveImage: (() -> Unit)? = null,
     onSave: (String, String, String, Uri?) -> Unit
 ) {
+    val context = LocalContext.current
+
     var name by rememberSaveable(profile.id) {
         mutableStateOf(profile.name)
     }
@@ -65,6 +71,14 @@ fun EditProfileScreen(
         mutableStateOf("")
     }
 
+    var imageError by remember {
+        mutableStateOf("")
+    }
+
+    var showRemoveDialog by rememberSaveable {
+        mutableStateOf(false)
+    }
+
     var selectedImageUri by rememberSaveable(profile.id) {
         mutableStateOf<Uri?>(null)
     }
@@ -73,7 +87,26 @@ fun EditProfileScreen(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         if (uri != null) {
-            selectedImageUri = uri
+            try {
+                val options = BitmapFactory.Options().apply {
+                    inJustDecodeBounds = true
+                }
+
+                context.contentResolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it, null, options)
+                }
+
+                if (options.outWidth > 0 &&
+                    options.outHeight > 0
+                ) {
+                    selectedImageUri = uri
+                    imageError = ""
+                } else {
+                    imageError = "Please select a valid image."
+                }
+            } catch (exception: Exception) {
+                imageError = "Unable to read the selected image."
+            }
         }
     }
 
@@ -98,17 +131,34 @@ fun EditProfileScreen(
         val imageToDisplay: Any? =
             selectedImageUri ?: profile.profileImageUrl
 
-        if (imageToDisplay != null) {
+        var imageLoadFailed by remember(imageToDisplay) {
+            mutableStateOf(false)
+        }
+
+        if (imageToDisplay != null && !imageLoadFailed) {
             AsyncImage(
                 model = imageToDisplay,
                 contentDescription = "Profile picture",
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(max = 180.dp)
                     .padding(vertical = 8.dp),
-                contentScale = ContentScale.Fit
+                contentScale = ContentScale.Fit,
+                onError = {
+                    imageLoadFailed = true
+                }
             )
         } else {
-            Text("No profile picture selected")
+            Icon(
+                painter = painterResource(R.drawable.ic_nav_profile),
+                contentDescription = "Default profile picture",
+                modifier = Modifier.size(64.dp)
+            )
+
+            Text(
+                if (imageLoadFailed) "Unable to load profile picture."
+                else "No profile picture selected"
+            )
         }
 
         OutlinedButton(
@@ -123,6 +173,35 @@ fun EditProfileScreen(
             Text(
                 text = "New picture selected. Save to upload.",
                 style = MaterialTheme.typography.bodySmall
+            )
+
+            TextButton(
+                enabled = !isSaving,
+                onClick = {
+                    selectedImageUri = null
+                    imageError = ""
+                }
+            ) {
+                Text("Discard Selected Picture")
+            }
+        }
+
+        if (profile.profileImageUrl != null &&
+            onRemoveImage != null
+        ) {
+            OutlinedButton(
+                onClick = { showRemoveDialog = true },
+                enabled = !isSaving,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Remove Profile Picture")
+            }
+        }
+
+        if (imageError.isNotEmpty()) {
+            Text(
+                text = imageError,
+                color = MaterialTheme.colorScheme.error
             )
         }
 
@@ -196,6 +275,9 @@ fun EditProfileScreen(
                     ).matches() ->
                         "Please enter a valid email address."
 
+                    selectedImageUri != null && imageLoadFailed ->
+                        "Please select a valid image."
+
                     else -> ""
                 }
 
@@ -215,5 +297,40 @@ fun EditProfileScreen(
                 Text("Save Changes")
             }
         }
+    }
+
+    if (showRemoveDialog && onRemoveImage != null) {
+        AlertDialog(
+            onDismissRequest = {
+                showRemoveDialog = false
+            },
+            title = {
+                Text("Remove Profile Picture?")
+            },
+            text = {
+                Text("Your default profile picture will be displayed.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showRemoveDialog = false
+                        selectedImageUri = null
+                        imageError = ""
+                        onRemoveImage()
+                    }
+                ) {
+                    Text("Remove")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showRemoveDialog = false
+                    }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }

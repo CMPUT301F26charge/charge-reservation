@@ -67,6 +67,7 @@ import com.charge.reservation.owner.ShareLotteryInvitationScreen
 import com.charge.reservation.owner.JoinSharedLotteryScreen
 import com.charge.reservation.profile.NotificationSettingsScreen
 import com.charge.reservation.profile.PoliciesScreen
+import com.charge.reservation.admin.AdminImagesRoute
 
 private const val LOTTERY_FORM_ROUTE = "createLottery/{campsiteId}?lotteryId={lotteryId}"
 
@@ -637,6 +638,29 @@ fun AppNavigation(
                     profile = profile,
                     isSaving = isSaving,
                     saveError = saveError,
+                    onRemoveImage = {
+                        if (!isSaving) {
+                            isSaving = true
+                            saveError = ""
+
+                            userProfileRepository.removeProfileImage(
+                                profile = profile,
+                                onSuccess = { updatedProfile ->
+                                    isSaving = false
+                                    onProfileUpdated(updatedProfile)
+                                },
+                                onFailure = { exception ->
+                                    isSaving = false
+                                    Log.e(
+                                        "ProfileImage",
+                                        "Could not remove profile picture",
+                                        exception
+                                    )
+                                    saveError = "Could not remove profile picture."
+                                }
+                            )
+                        }
+                    },
                     onSave = { name, email, phoneNumber, imageUri ->
                         if (!isSaving) {
                             isSaving = true
@@ -737,7 +761,7 @@ fun AppNavigation(
 
             composable("adminImages") {
                 if (profile.isAdmin && !profile.removed) {
-                    Text("Browse images, not connected yet")
+                    AdminImagesRoute()
                 } else {
                     Text("Only administrators can view this page.")
                 }
