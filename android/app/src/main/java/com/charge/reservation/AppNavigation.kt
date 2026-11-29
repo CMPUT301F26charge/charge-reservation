@@ -67,6 +67,7 @@ import com.charge.reservation.owner.ShareLotteryInvitationScreen
 import com.charge.reservation.owner.JoinSharedLotteryScreen
 import com.charge.reservation.profile.NotificationSettingsScreen
 import com.charge.reservation.profile.PoliciesScreen
+import com.charge.reservation.admin.AdminImagesRoute
 
 private const val LOTTERY_FORM_ROUTE = "createLottery/{campsiteId}?lotteryId={lotteryId}"
 
@@ -760,7 +761,7 @@ fun AppNavigation(
 
             composable("adminImages") {
                 if (profile.isAdmin && !profile.removed) {
-                    Text("Browse images, not connected yet")
+                    AdminImagesRoute()
                 } else {
                     Text("Only administrators can view this page.")
                 }
