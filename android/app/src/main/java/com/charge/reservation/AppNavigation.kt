@@ -67,6 +67,10 @@ import com.charge.reservation.owner.ShareLotteryInvitationScreen
 import com.charge.reservation.owner.JoinSharedLotteryScreen
 import com.charge.reservation.profile.NotificationSettingsScreen
 import com.charge.reservation.profile.PoliciesScreen
+import com.charge.reservation.review.CreateReviewScreen
+import com.charge.reservation.review.ReviewsScreen
+import com.charge.reservation.notifications.CreateNotificationScreen
+import com.charge.reservation.notifications.SentNotificationsScreen
 import com.charge.reservation.admin.AdminImagesRoute
 
 private const val LOTTERY_FORM_ROUTE = "createLottery/{campsiteId}?lotteryId={lotteryId}"
@@ -100,9 +104,13 @@ fun AppNavigation(
         "lotteryNotification/{lotteryId}",
         "personalInfo",
         "notifications",
+        "sentNotifications",
+        "createNotification",
         "notificationSettings",
         "messages",
         "policies",
+        "campsiteReviews/{campsiteId}",
+        "createReview/{campsiteId}",
         "adminProfiles",
         "adminImages",
         "adminNotificationLogs",
@@ -445,13 +453,70 @@ fun AppNavigation(
 
                                         availabilityDays = availabilityDays,
                                         isLoadingAvailability = isLoadingAvailability,
-                                        availabilityError = availabilityError
+                                        availabilityError = availabilityError,
 
+                                        onRatingClick = {
+                                            navController.navigate(
+                                                "campsiteReviews/${Uri.encode(campsite.id)}"
+                                            )
+                                        }
                                     )
                                 }
                             }
                         }
                     }
+                }
+            }
+
+            // All ratings count toward the average; only written reviews are listed.
+            composable(
+                route = "campsiteReviews/{campsiteId}",
+                arguments = listOf(
+                    navArgument("campsiteId") { type = NavType.StringType }
+                )
+            ) { entry ->
+                val campsiteId = entry.arguments?.getString("campsiteId").orEmpty()
+
+                if (campsiteId.isBlank()) {
+                    Text("Campsite not found.")
+                } else {
+                    ReviewsScreen(
+                        campsiteId = campsiteId,
+                        userId = profile.id,
+                        onWriteReviewClick = {
+                            navController.navigate(
+                                "createReview/${Uri.encode(campsiteId)}"
+                            )
+                        }
+                    )
+                }
+            }
+
+            composable(
+                route = "createReview/{campsiteId}",
+                arguments = listOf(
+                    navArgument("campsiteId") { type = NavType.StringType }
+                )
+            ) { entry ->
+                val campsiteId = entry.arguments?.getString("campsiteId").orEmpty()
+
+                when {
+                    !profile.isEntrant || profile.removed -> {
+                        Text("Only entrants can write reviews.")
+                    }
+
+                    campsiteId.isBlank() -> Text("Campsite not found.")
+
+                    else -> CreateReviewScreen(
+                        campsiteId = campsiteId,
+                        userId = profile.id,
+                        onReviewPosted = {
+                            // Return to the reviews only if this form is still open.
+                            if (navController.currentBackStackEntry == entry) {
+                                navController.popBackStack()
+                            }
+                        }
+                    )
                 }
             }
 
@@ -718,8 +783,72 @@ fun AppNavigation(
                     onOpenLottery = { lotteryId ->
                         navController.navigate("lotteryNotification/${Uri.encode(lotteryId)}")
                     },
-                    navController = navController
+                    navController = navController,
+                    // Only shown while the user is acting as an owner.
+                    onSentNotificationsClick =
+                        if (activeRole == "Owner" && profile.isOwner && !profile.removed) {
+                            { navController.navigate("sentNotifications") }
+                        } else {
+                            null
+                        }
                 )
+            }
+
+            composable("sentNotifications") {
+                when {
+                    !profile.isOwner || profile.removed -> {
+                        Text("Only campsite owners can view sent notifications.")
+                    }
+
+                    isLoadingOwnerCampsites -> CircularProgressIndicator()
+
+                    ownerCampsitesError.isNotEmpty() -> {
+                        Column {
+                            Text(ownerCampsitesError)
+                            Button(onClick = { ownerListRetry++ }) {
+                                Text("Retry")
+                            }
+                        }
+                    }
+
+                    else -> SentNotificationsScreen(
+                        ownerId = profile.id,
+                        campsites = ownerCampsites,
+                        onCreateNotificationClick = {
+                            navController.navigate("createNotification")
+                        }
+                    )
+                }
+            }
+
+            composable("createNotification") { entry ->
+                when {
+                    !profile.isOwner || profile.removed -> {
+                        Text("Only campsite owners can send notifications.")
+                    }
+
+                    isLoadingOwnerCampsites -> CircularProgressIndicator()
+
+                    ownerCampsitesError.isNotEmpty() -> {
+                        Column {
+                            Text(ownerCampsitesError)
+                            Button(onClick = { ownerListRetry++ }) {
+                                Text("Retry")
+                            }
+                        }
+                    }
+
+                    else -> CreateNotificationScreen(
+                        ownerId = profile.id,
+                        campsites = ownerCampsites,
+                        onNotificationSent = {
+                            // Return to the sent list only if this form is still open.
+                            if (navController.currentBackStackEntry == entry) {
+                                navController.popBackStack()
+                            }
+                        }
+                    )
+                }
             }
 
             composable("adminCampsites") {
