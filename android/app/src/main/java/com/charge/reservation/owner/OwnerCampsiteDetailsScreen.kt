@@ -35,16 +35,21 @@ import kotlinx.coroutines.isActive
 import com.charge.reservation.model.Campsite
 import com.charge.reservation.model.AvailabilityDay
 
+import com.charge.reservation.qr.CampsiteQrButton
 
 /**
  * Displays saved campsite details, availability and lottery configuration.
  * Registration status uses the device clock and refreshes
  * once per second while the screen is composed.
  *
+ * @param onEditCampsiteClick opens the editor for this campsite.
  * @param lotteries saved lotteries associated with this campsite.
  * @param isLoadingLotteries whether a lottery request is pending.
  * @param lotteriesError load failure message, or empty when no error exists.
  * @param onRetryLotteries requests another attempt after a failed load.
+ * @param onEditLotteryClick opens the editor for the selected undrawn lottery ID.
+ * @param onShareLotteryClick opens an invitation screen for a creator's lottery.
+ * @param onJoinSharedLotteryClick opens the code form for this campsite.
  */
 @Composable
 fun OwnerCampsiteDetailsScreen(
@@ -59,7 +64,11 @@ fun OwnerCampsiteDetailsScreen(
     onRetryAvailability: () -> Unit,
     onViewBookedDatesClick: () -> Unit,
     onViewEntrantsClick: (String) -> Unit,
-    onCreateLotteryClick: () -> Unit
+    onEditCampsiteClick: () -> Unit,
+    onCreateLotteryClick: () -> Unit,
+    onEditLotteryClick: (String) -> Unit,
+    onShareLotteryClick: (String) -> Unit,
+    onJoinSharedLotteryClick: () -> Unit
 ) {
     var now by remember(campsite?.id) {
         mutableStateOf(Instant.now())
@@ -94,6 +103,12 @@ fun OwnerCampsiteDetailsScreen(
             fontSize = 24.sp
         )
 
+        Button(onClick = onEditCampsiteClick) {
+            Text("Edit campsite")
+        }
+
+        CampsiteQrButton(campsite)
+
         Button(onClick = onViewBookedDatesClick) {
             Text("View booked dates")
         }
@@ -115,6 +130,9 @@ fun OwnerCampsiteDetailsScreen(
 
         Button(onClick = onCreateLotteryClick) {
             Text("Create lottery")
+        }
+        Button(onClick = onJoinSharedLotteryClick) {
+            Text("Join shared lottery")
         }
 
         Card(modifier = Modifier.fillMaxWidth()) {
@@ -290,9 +308,23 @@ fun OwnerCampsiteDetailsScreen(
                             )
 
                             Text("Number of winners: ${lottery.winnerCount}")
+                            Text("Waitlist limit: ${lottery.waitlistCapacity ?: "No limit"}")
 
-                            Button(onClick = { onViewEntrantsClick(lottery.id) }) {
-                                Text("View entrants")
+                            if (lottery.ownerId == campsite.ownerId) {
+                                if (lottery.drawCompletedAt == null) {
+                                    Button(onClick = { onEditLotteryClick(lottery.id) }) {
+                                        Text("Edit lottery")
+                                    }
+                                    Button(onClick = { onShareLotteryClick(lottery.id) }) {
+                                        Text("Invite another owner")
+                                    }
+                                }
+
+                                Button(onClick = { onViewEntrantsClick(lottery.id) }) {
+                                    Text("View entrants")
+                                }
+                            } else {
+                                Text("Shared lottery managed by its creator")
                             }
                         }
                     }

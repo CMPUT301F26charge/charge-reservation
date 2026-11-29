@@ -43,6 +43,7 @@ import com.charge.reservation.model.UserProfile
 import com.charge.reservation.repository.CampsiteRepository
 import com.charge.reservation.model.AvailabilityDay
 import com.charge.reservation.owner.CreateCampsiteScreen
+import com.charge.reservation.owner.EditCampsiteScreen
 import com.charge.reservation.ui.AppBottomBar
 import com.charge.reservation.profile.ProfileMenuScreen
 import com.charge.reservation.admin.AdminMenuScreen
@@ -61,16 +62,21 @@ import com.charge.reservation.profile.EditProfileScreen
 import com.charge.reservation.repository.UserProfileRepository
 import com.charge.reservation.notifications.NotificationsRoute
 import com.charge.reservation.owner.OwnerLotteryEntrantsScreen
+import com.charge.reservation.owner.OwnerLotteriesScreen
+import com.charge.reservation.owner.ShareLotteryInvitationScreen
+import com.charge.reservation.owner.JoinSharedLotteryScreen
 import com.charge.reservation.profile.NotificationSettingsScreen
 import com.charge.reservation.profile.PoliciesScreen
 import com.charge.reservation.review.CreateReviewScreen
 import com.charge.reservation.review.ReviewsScreen
 import com.charge.reservation.notifications.CreateNotificationScreen
 import com.charge.reservation.notifications.SentNotificationsScreen
+import com.charge.reservation.admin.AdminImagesRoute
+
+private const val LOTTERY_FORM_ROUTE = "createLottery/{campsiteId}?lotteryId={lotteryId}"
 
 /**
- * Connects role navigation with campsite and lottery repository operations.
- * Entrant lottery and booking destinations are currently placeholders.
+ * Connects role navigation with profile, campsite, lottery, and booking screens.
  *
  * @param profile signed-in user's profile used for role and ownership checks.
  */
@@ -87,10 +93,14 @@ fun AppNavigation(
     val currentRoute = currentScreenEntry?.destination?.route
     val showBackButton = currentRoute in listOf(
         "ownerCampsiteDetails/{campsiteId}",
+        "ownerLotteries",
+        "shareLotteryInvitation/{lotteryId}",
+        "joinSharedLottery/{campsiteId}",
         "ownerLotteryEntrants/{lotteryId}",
         "ownerBookedDates/{campsiteId}",
         "createCampsite",
-        "createLottery/{campsiteId}",
+        "editCampsite/{campsiteId}",
+        LOTTERY_FORM_ROUTE,
         "lotteryNotification/{lotteryId}",
         "personalInfo",
         "notifications",
@@ -281,6 +291,13 @@ fun AppNavigation(
                         navController.navigate(
                             "entrantCampsiteDetails/${Uri.encode(campsite.id)}"
                         )
+                    },
+                    onCampsiteQrScanned = if (profile.isEntrant && !profile.removed) {
+                        { campsiteId ->
+                            navController.navigate("entrantCampsiteDetails/${Uri.encode(campsiteId)}")
+                        }
+                    } else {
+                        null
                     }
                 )
             }
@@ -317,11 +334,19 @@ fun AppNavigation(
                 when {
                     isLoadingCampsite -> CircularProgressIndicator()
                     campsiteError.isNotEmpty() -> Text("Could not load campsite: $campsiteError")
-                    selectedCampsite == null -> Text("Campsite not found.")
+                    selectedCampsite == null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("This campsite is unavailable.")
+                        TextButton(onClick = { navController.popBackStack() }) {
+                            Text("Back to campsites")
+                        }
+                    }
                     else -> {
                         selectedCampsite?.let { campsite ->
-                            var foundLottery by remember(campsite.id) {
-                                mutableStateOf<FoundLottery?>(null)
+                            var foundLotteries by remember(campsite.id) {
+                                mutableStateOf<List<FoundLottery>>(emptyList())
+                            }
+                            var selectedLotteryId by rememberSaveable(campsite.id) {
+                                mutableStateOf<String?>(null)
                             }
 
                             var isLoadingLottery by remember(campsite.id) {
@@ -344,6 +369,10 @@ fun AppNavigation(
                                 mutableStateOf("")
                             }
 
+                            val foundLottery = foundLotteries.firstOrNull {
+                                it.lottery.id == selectedLotteryId
+                            } ?: foundLotteries.firstOrNull()
+
                             val lotteryAction = rememberLotteryAction(
                                 lottery = foundLottery?.lottery,
                                 waitlistCount = foundLottery?.waitlistCount ?: 0,
@@ -354,16 +383,16 @@ fun AppNavigation(
                                 isLoadingLottery = true
                                 lotteryError = ""
 
-                                val listener = lotteryLookupRepository.listenToCampsiteLottery(
+                                val listener = lotteryLookupRepository.listenToCampsiteLotteries(
                                     campsiteId = campsite.id,
                                     onSuccess = { result ->
-                                        foundLottery = result
+                                        foundLotteries = result
                                         isLoadingLottery = false
                                         lotteryError = ""
                                     },
                                     onFailure = { exception ->
                                         Log.e("LotteryLookup", "Failed to load lottery", exception)
-                                        foundLottery = null
+                                        foundLotteries = emptyList()
                                         isLoadingLottery = false
                                         lotteryError =
                                             "Lottery information is unavailable. " +
@@ -413,6 +442,8 @@ fun AppNavigation(
                                         campsite = campsite,
                                         onBack = { navController.popBackStack() },
                                         lottery = foundLottery?.lottery,
+                                        lotteryChoices = foundLotteries.map { it.lottery },
+                                        onSelectLottery = { selectedLotteryId = it },
                                         waitlistCount = lotteryAction.waitlistCount,
                                         lotteryButtonState = lotteryAction.buttonState,
                                         isLotteryActionWorking = lotteryAction.isWorking,
@@ -672,6 +703,29 @@ fun AppNavigation(
                     profile = profile,
                     isSaving = isSaving,
                     saveError = saveError,
+                    onRemoveImage = {
+                        if (!isSaving) {
+                            isSaving = true
+                            saveError = ""
+
+                            userProfileRepository.removeProfileImage(
+                                profile = profile,
+                                onSuccess = { updatedProfile ->
+                                    isSaving = false
+                                    onProfileUpdated(updatedProfile)
+                                },
+                                onFailure = { exception ->
+                                    isSaving = false
+                                    Log.e(
+                                        "ProfileImage",
+                                        "Could not remove profile picture",
+                                        exception
+                                    )
+                                    saveError = "Could not remove profile picture."
+                                }
+                            )
+                        }
+                    },
                     onSave = { name, email, phoneNumber, imageUri ->
                         if (!isSaving) {
                             isSaving = true
@@ -836,7 +890,7 @@ fun AppNavigation(
 
             composable("adminImages") {
                 if (profile.isAdmin && !profile.removed) {
-                    Text("Browse images, not connected yet")
+                    AdminImagesRoute()
                 } else {
                     Text("Only administrators can view this page.")
                 }
@@ -890,12 +944,58 @@ fun AppNavigation(
                                 },
                                 onRegisterCampsiteClick = {
                                     navController.navigate("createCampsite")
-                                }
+                                },
+                                onViewLotteriesClick = { navController.navigate("ownerLotteries") }
                             )
                         }
                     }
 
 
+                }
+            }
+
+            composable("ownerLotteries") {
+                if (profile.isOwner && !profile.removed) {
+                    OwnerLotteriesScreen(
+                        ownerId = profile.id,
+                        campsites = ownerCampsites,
+                        repository = lotteryRepository,
+                        onCampsiteClick = { campsiteId ->
+                            navController.navigate("ownerCampsiteDetails/${Uri.encode(campsiteId)}")
+                        }
+                    )
+                } else {
+                    Text("Only campsite owners can view their lotteries.")
+                }
+            }
+
+            composable("shareLotteryInvitation/{lotteryId}") { entry ->
+                val lotteryId = entry.arguments?.getString("lotteryId").orEmpty()
+                if (profile.isOwner && !profile.removed && lotteryId.isNotBlank()) {
+                    ShareLotteryInvitationScreen(lotteryId, lotteryRepository)
+                } else {
+                    Text("This lottery invitation is unavailable.")
+                }
+            }
+
+            composable("joinSharedLottery/{campsiteId}") { entry ->
+                val campsiteId = entry.arguments?.getString("campsiteId")
+                val campsite = ownerCampsites.firstOrNull {
+                    it.id == campsiteId && it.ownerId == profile.id && !it.removed
+                }
+                when {
+                    !profile.isOwner || profile.removed -> Text("Only campsite owners can join.")
+                    isLoadingOwnerCampsites -> CircularProgressIndicator()
+                    ownerCampsitesError.isNotEmpty() -> Column {
+                        Text(ownerCampsitesError)
+                        Button(onClick = { ownerListRetry++ }) { Text("Retry") }
+                    }
+                    campsite == null -> Text("Campsite unavailable.")
+                    else -> JoinSharedLotteryScreen(campsite, lotteryRepository) {
+                        if (navController.currentBackStackEntry == entry) {
+                            navController.popBackStack()
+                        }
+                    }
                 }
             }
 
@@ -1050,10 +1150,33 @@ fun AppNavigation(
                                     )
                                 }
                             },
+                            onEditCampsiteClick = {
+                                campsite?.let {
+                                    navController.navigate("editCampsite/${Uri.encode(it.id)}")
+                                }
+                            },
                             onViewEntrantsClick = { lotteryId ->
                                 navController.navigate(
                                     "ownerLotteryEntrants/${Uri.encode(lotteryId)}"
                                 )
+                            },
+                            onEditLotteryClick = { lotteryId ->
+                                if (campsite != null) {
+                                    navController.navigate(
+                                        "createLottery/${Uri.encode(campsite.id)}" +
+                                                "?lotteryId=${Uri.encode(lotteryId)}"
+                                    )
+                                }
+                            },
+                            onShareLotteryClick = { lotteryId ->
+                                navController.navigate(
+                                    "shareLotteryInvitation/${Uri.encode(lotteryId)}"
+                                )
+                            },
+                            onJoinSharedLotteryClick = {
+                                campsite?.let {
+                                    navController.navigate("joinSharedLottery/${Uri.encode(it.id)}")
+                                }
                             },
                             onCreateLotteryClick = {
                                 if (campsite != null) {
@@ -1127,8 +1250,19 @@ fun AppNavigation(
                 }
             }
 
-            composable("createLottery/{campsiteId}") { entry ->
+            composable(
+                route = LOTTERY_FORM_ROUTE,
+                arguments = listOf(
+                    navArgument("campsiteId") { type = NavType.StringType },
+                    navArgument("lotteryId") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    }
+                )
+            ) { entry ->
                 val campsiteId = entry.arguments?.getString("campsiteId")
+                val editingLotteryId = entry.arguments?.getString("lotteryId")
 
                 val campsite = ownerCampsites.find {
                     it.id == campsiteId &&
@@ -1138,7 +1272,7 @@ fun AppNavigation(
 
                 when {
                     !profile.isOwner || profile.removed -> {
-                        Text("Only campsite owners can create lotteries.")
+                        Text("Only campsite owners can publish or edit lotteries.")
                     }
 
                     isLoadingOwnerCampsites -> {
@@ -1160,57 +1294,161 @@ fun AppNavigation(
                     }
 
                     else -> {
-                        val lotteryId = rememberSaveable(profile.id, campsite.id) {
-                            lotteryRepository.generateLotteryId()
+                        val lotteryId = rememberSaveable(profile.id, campsite.id, editingLotteryId) {
+                            editingLotteryId ?: lotteryRepository.generateLotteryId()
                         }
 
-                        var isSaving by remember(campsite.id) {
+                        var savedLottery by remember(lotteryId, profile.id) {
+                            mutableStateOf<Lottery?>(null)
+                        }
+                        var loadError by remember(lotteryId, profile.id) { mutableStateOf("") }
+                        var loadAttempt by remember(lotteryId, profile.id) { mutableStateOf(0) }
+
+                        if (editingLotteryId != null) {
+                            DisposableEffect(editingLotteryId, profile.id, loadAttempt) {
+                                var active = true
+                                loadError = ""
+                                lotteryRepository.getOwnerLottery(
+                                    lotteryId = editingLotteryId,
+                                    ownerId = profile.id,
+                                    onSuccess = { lottery ->
+                                        if (active) savedLottery = lottery
+                                    },
+                                    onFailure = { exception ->
+                                        if (active) {
+                                            Log.e("LotteryEdit", "Cannot load lottery", exception)
+                                            loadError = lotteryErrorMessage(
+                                                exception,
+                                                "Could not load the lottery. Try again."
+                                            )
+                                        }
+                                    }
+                                )
+                                onDispose { active = false }
+                            }
+
+                            if (loadError.isNotEmpty()) {
+                                Column {
+                                    Text(loadError)
+                                    Button(onClick = { loadAttempt++ }) { Text("Retry") }
+                                }
+                                return@composable
+                            }
+                            if (savedLottery == null) {
+                                CircularProgressIndicator()
+                                return@composable
+                            }
+                            if (savedLottery?.drawCompletedAt != null) {
+                                Text("This lottery has already been drawn and can no longer be edited.")
+                                return@composable
+                            }
+                        }
+
+                        var isSaving by remember(lotteryId) {
                             mutableStateOf(false)
                         }
 
-                        var errorMessage by remember(campsite.id) {
+                        var errorMessage by remember(lotteryId) {
                             mutableStateOf("")
                         }
 
+                        val isEditing = editingLotteryId != null
+                        val saveLottery: (Lottery, () -> Unit, (Exception) -> Unit) -> Unit =
+                            if (isEditing) lotteryRepository::updateLottery
+                            else lotteryRepository::createLottery
+
                         CreateLotteryScreen(
                             campsite = campsite,
+                            availableCampsites = ownerCampsites,
                             lotteryId = lotteryId,
                             isSaving = isSaving,
                             errorMessage = errorMessage,
+                            savedLottery = savedLottery,
                             onCreateLottery = { lottery ->
                                 if (!isSaving) {
                                     isSaving = true
                                     errorMessage = ""
 
-                                    lotteryRepository.createLottery(
-                                        lottery = lottery,
-                                        onSuccess = {
+                                    saveLottery(
+                                        lottery,
+                                        {
                                             isSaving = false
 
                                             if (navController.currentBackStackEntry == entry) {
                                                 navController.popBackStack()
+                                                if (campsite.id !in lottery.campsiteIds) {
+                                                    val firstCampsiteId = lottery.campsiteIds.first()
+                                                    navController.navigate(
+                                                        "ownerCampsiteDetails/${Uri.encode(firstCampsiteId)}"
+                                                    )
+                                                }
                                             }
                                         },
-                                        onFailure = { exception ->
+                                        { exception ->
                                             Log.e(
-                                                "LotteryCreation",
-                                                "Cannot publish lottery",
+                                                "LotteryForm",
+                                                "Cannot save lottery",
                                                 exception
                                             )
 
                                             isSaving = false
-                                            errorMessage =
-                                                if (exception is IllegalArgumentException) {
-                                                    exception.message
-                                                        ?: "Please check the lottery details."
-                                                } else {
-                                                    "Cannot publish lottery. Please try again."
-                                                }
+                                            errorMessage = lotteryErrorMessage(
+                                                exception,
+                                                if (isEditing) "Cannot save changes. Please try again."
+                                                else "Cannot publish lottery. Please try again."
+                                            )
                                         }
                                     )
                                 }
                             }
                         )
+                    }
+                }
+            }
+
+            composable("editCampsite/{campsiteId}") { entry ->
+                val campsiteId = entry.arguments?.getString("campsiteId")
+                val campsite = ownerCampsites.firstOrNull {
+                    it.id == campsiteId && it.ownerId == profile.id && !it.removed
+                }
+
+                when {
+                    !profile.isOwner || profile.removed -> {
+                        Text("Only campsite owners can edit their listings.")
+                    }
+                    isLoadingOwnerCampsites -> CircularProgressIndicator()
+                    ownerCampsitesError.isNotEmpty() -> Column {
+                        Text(ownerCampsitesError)
+                        Button(onClick = { ownerListRetry++ }) { Text("Retry") }
+                    }
+                    campsite == null -> Text("Campsite unavailable.")
+                    else -> {
+                        var isSaving by remember { mutableStateOf(false) }
+                        var errorMessage by rememberSaveable(campsite.id) { mutableStateOf("") }
+
+                        EditCampsiteScreen(campsite, isSaving, errorMessage) { listing, fields, imageUri ->
+                            if (!isSaving) {
+                                isSaving = true
+                                errorMessage = ""
+                                campsiteRepository.updateCampsite(
+                                    campsite = listing,
+                                    editedFields = fields,
+                                    imageUri = imageUri,
+                                    onSuccess = {
+                                        isSaving = false
+                                        if (navController.currentBackStackEntry == entry) {
+                                            navController.popBackStack()
+                                        }
+                                    },
+                                    onFailure = { exception ->
+                                        Log.e("CampsiteEdit", "Could not update campsite", exception)
+                                        isSaving = false
+                                        errorMessage = (exception as? IllegalArgumentException)?.message
+                                            ?: "Could not save changes. Please try again."
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -1269,3 +1507,9 @@ fun AppNavigation(
         }
     }
 }
+
+/** Finds a validation message even when Firestore wraps a transaction failure. */
+private fun lotteryErrorMessage(exception: Exception, fallback: String): String =
+    generateSequence<Throwable>(exception) { it.cause }
+        .filterIsInstance<IllegalArgumentException>()
+        .firstOrNull()?.message ?: fallback
