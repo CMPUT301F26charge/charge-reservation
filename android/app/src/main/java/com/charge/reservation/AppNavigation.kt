@@ -637,6 +637,29 @@ fun AppNavigation(
                     profile = profile,
                     isSaving = isSaving,
                     saveError = saveError,
+                    onRemoveImage = {
+                        if (!isSaving) {
+                            isSaving = true
+                            saveError = ""
+
+                            userProfileRepository.removeProfileImage(
+                                profile = profile,
+                                onSuccess = { updatedProfile ->
+                                    isSaving = false
+                                    onProfileUpdated(updatedProfile)
+                                },
+                                onFailure = { exception ->
+                                    isSaving = false
+                                    Log.e(
+                                        "ProfileImage",
+                                        "Could not remove profile picture",
+                                        exception
+                                    )
+                                    saveError = "Could not remove profile picture."
+                                }
+                            )
+                        }
+                    },
                     onSave = { name, email, phoneNumber, imageUri ->
                         if (!isSaving) {
                             isSaving = true

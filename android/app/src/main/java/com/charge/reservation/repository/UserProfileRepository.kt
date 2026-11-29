@@ -7,12 +7,62 @@ import java.util.UUID
 import com.charge.reservation.model.UserProfile
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
+import com.google.firebase.auth.FirebaseAuth
 
 /**
  * Handles access to user profiles stored in Cloud Firestore.
  */
 class UserProfileRepository {
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
+
+    /**
+     * Removes the current entrant's saved profile image
+     * without deleting the profile or its other information.
+     */
+    fun removeProfileImage(
+        profile: UserProfile,
+        onSuccess: (UserProfile) -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        val currentUserId = FirebaseAuth.getInstance().currentUser?.uid
+
+        if (currentUserId == null || currentUserId != profile.id) {
+            onFailure(
+                IllegalStateException("You cannot modify this profile.")
+            )
+            return
+        }
+
+        val profileReference = firestore.collection("users")
+            .document(profile.id)
+
+        firestore.runTransaction { transaction ->
+            val document = transaction.get(profileReference)
+
+            if (!document.exists() ||
+                document.getBoolean("removed") == true ||
+                document.getBoolean("isEntrant") == false
+            ) {
+                throw IllegalStateException(
+                    "This profile cannot be modified."
+                )
+            }
+
+            transaction.update(
+                profileReference,
+                "profileImageUrl",
+                null
+            )
+
+            Unit
+        }.addOnSuccessListener {
+            onSuccess(
+                profile.copy(profileImageUrl = null)
+            )
+        }.addOnFailureListener { exception ->
+            onFailure(exception)
+        }
+    }
 
     /**
      * Creates an initial profile using its Firebase UID as the document ID.
