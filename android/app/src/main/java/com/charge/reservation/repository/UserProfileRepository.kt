@@ -313,13 +313,6 @@ class UserProfileRepository {
                 .collection("users")
                 .document(profile.id)
 
-            val updates = mapOf<String, Any?>(
-                "name" to updatedName,
-                "email" to updatedEmail,
-                "phoneNumber" to updatedPhone,
-                "profileImageUrl" to imageUrl
-            )
-
             firestore.runTransaction { transaction ->
                 val snapshot = transaction.get(profileReference)
 
@@ -335,17 +328,27 @@ class UserProfileRepository {
                     )
                 }
 
+                val updates = mutableMapOf<String, Any?>(
+                    "name" to updatedName,
+                    "email" to updatedEmail,
+                    "phoneNumber" to updatedPhone
+                )
+
+                if (imageUrl != null) {
+                    updates["profileImageUrl"] = imageUrl
+                }
+
                 transaction.update(profileReference, updates)
 
-                Unit
+                imageUrl ?: snapshot.getString("profileImageUrl")
             }
-                .addOnSuccessListener {
+                .addOnSuccessListener { savedImageUrl ->
                     onSuccess(
                         profile.copy(
                             name = updatedName,
                             email = updatedEmail,
                             phoneNumber = updatedPhone,
-                            profileImageUrl = imageUrl
+                            profileImageUrl = savedImageUrl
                         )
                     )
                 }
@@ -356,7 +359,7 @@ class UserProfileRepository {
 
         // No new picture: retain the previously saved image.
         if (imageUri == null) {
-            saveProfile(profile.profileImageUrl)
+            saveProfile(null)
             return
         }
 
