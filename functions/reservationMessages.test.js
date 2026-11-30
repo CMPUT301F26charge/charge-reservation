@@ -1,3 +1,8 @@
+// User story: US 02.12.01 (#50) - As a campsite owner, I want to message a user who is reserving
+// my campsite.
+// Tests the reservation-local date the message function uses to decide whether a stay is still
+// active. The app side is covered by MessageReservationHolderTest.kt.
+// Run with: node --test reservationMessages.test.js
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { reservationLocalDate } = require("./reservationMessages");

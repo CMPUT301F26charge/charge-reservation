@@ -1,3 +1,9 @@
+// User stories:
+//   US 03.09.01 (#93) - As an admin, I want to remove campsite ratings that violate app policy.
+//   US 03.10.01 (#94) - As an admin, I want to remove campsite reviews that violate app policy.
+// Combined because both use the same moderateReview Cloud Function.
+// The app side is covered by RemoveRatingsAndReviewsTest.kt.
+// Run with: node --test reviewModeration.test.js
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
