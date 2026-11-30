@@ -61,7 +61,6 @@ fun AdminMenuScreen(
         }
 
         OutlinedButton(
-        OutlinedButton(
             onClick = onOwnerPrivilegesClick,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -73,7 +72,6 @@ fun AdminMenuScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("Manage ratings and reviews")
-        }
         }
     }
 }
