@@ -87,3 +87,5 @@ exports.runAutomaticLotteryDraws = onSchedule(
         }
     }
 );
+
+exports.removeOwnerPrivileges = require('./ownerPrivileges').removeOwnerPrivileges;

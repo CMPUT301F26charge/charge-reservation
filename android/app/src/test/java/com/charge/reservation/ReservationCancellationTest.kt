@@ -137,4 +137,35 @@ class ReservationCancellationTest {
     fun invalidDateRangeIsRejected() {
         ReservationCancellation.bookedNights(today, today)
     }
+
+    @Test
+    fun rejectionRestoresGuestCapacity() {
+        assertEquals(
+            4L,
+            ReservationCancellation.restoredBookedGuests(7L, 10L, 3)
+        )
+    }
+
+    @Test
+    fun rejectionCanRestoreAllBookedCapacity() {
+        assertEquals(
+            0L,
+            ReservationCancellation.restoredBookedGuests(3L, 10L, 3)
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectionCannotProduceNegativeBookedGuests() {
+        ReservationCancellation.restoredBookedGuests(2L, 10L, 3)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun inconsistentCapacityPreventsRejection() {
+        ReservationCancellation.restoredBookedGuests(11L, 10L, 3)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun invalidGuestCountPreventsAvailabilityRestoration() {
+        ReservationCancellation.restoredBookedGuests(5L, 10L, 0)
+    }
 }

@@ -64,7 +64,7 @@ fun CampsiteDetailsScreen(
     availabilityError: String = "",
     now: Instant = Instant.now(),
     onLotteryAction: () -> Unit = {},
-    onRatingClick: () -> Unit = {}
+    onRatingClick: () -> Unit = {},
     lotteryChoices: List<Lottery> = emptyList(),
     onSelectLottery: (String) -> Unit = {}
 ) {
@@ -294,7 +294,7 @@ fun CampsiteDetailsScreen(
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
                 Text(campsite.location, color = Color.Black)
-                Text("View map location →", color = green)
+                Text("View map location â†’", color = green)
             }
         }
 
