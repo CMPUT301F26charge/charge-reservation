@@ -1,4 +1,5 @@
-﻿package com.charge.reservation
+﻿// Connects the role-specific navigation bars and screen destinations.
+package com.charge.reservation
 
 import android.util.Log
 import androidx.compose.material3.Text
@@ -99,7 +100,6 @@ fun AppNavigation(
     val currentRoute = currentScreenEntry?.destination?.route
     val showBackButton = currentRoute in listOf(
         "ownerCampsiteDetails/{campsiteId}",
-        "ownerLotteries",
         "shareLotteryInvitation/{lotteryId}",
         "joinSharedLottery/{campsiteId}",
         "ownerLotteryEntrants/{lotteryId}",
@@ -998,8 +998,7 @@ fun AppNavigation(
                                 },
                                 onRegisterCampsiteClick = {
                                     navController.navigate("createCampsite")
-                                },
-                                onViewLotteriesClick = { navController.navigate("ownerLotteries") }
+                                }
                             )
                         }
                     }

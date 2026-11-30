@@ -1,3 +1,4 @@
+// Renders the compact cards shared by Explore and the owner's campsite list.
 package com.charge.reservation.ui
 
 import androidx.compose.foundation.BorderStroke
@@ -24,7 +25,7 @@ import com.charge.reservation.model.Campsite
 import java.util.Locale
 
 /**
- * Shows a compact, clickable Explore result with the photo beside the listing details.
+ * Shows a compact, clickable campsite listing with the photo beside the details.
  * @param campsite the listing to display.
  * @param defaultPhotoUrl the shared photo to use when a listing has no usable photo.
  * @param onClick opens the selected campsite's details.

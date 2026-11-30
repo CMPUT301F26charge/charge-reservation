@@ -1,3 +1,4 @@
+// Shows the top-level destinations available to the current role.
 package com.charge.reservation.ui
 
 import androidx.compose.material3.Icon
@@ -8,12 +9,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.painterResource
 import com.charge.reservation.R
 
+/**
+ * Describes a role's bottom navigation destination.
+ * @property route the destination's navigation route.
+ * @property label the text shown in the navigation bar.
+ * @property iconResId the drawable shown above the label.
+ */
 private data class BottomTab(
     val route: String,
     val label: String,
     val iconResId: Int
 )
 
+/**
+ * Renders the tabs for the active role and highlights the current destination.
+ * @param activeRole the role whose tabs are visible, or null before role selection.
+ * @param currentRoute the route currently shown.
+ * @param onNavigate opens the route for a tapped tab.
+ */
 @Composable
 fun AppBottomBar(
     activeRole: String?,
@@ -31,6 +44,7 @@ fun AppBottomBar(
         "Owner" -> listOf(
             BottomTab("home", "Explore", R.drawable.ic_nav_explore),
             BottomTab("ownerCampsites", "Campsites", R.drawable.ic_nav_campsites),
+            BottomTab("ownerLotteries", "Lotteries", R.drawable.ic_nav_lotteries),
             BottomTab("bookings", "Bookings", R.drawable.ic_nav_bookings),
             BottomTab("profile", "Profile", R.drawable.ic_nav_profile)
         )
