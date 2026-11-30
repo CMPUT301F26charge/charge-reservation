@@ -1,4 +1,4 @@
-﻿const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { requireAdministrator } = require("./adminAuthorization");
 
@@ -6,8 +6,7 @@ const { requireAdministrator } = require("./adminAuthorization");
  * Revokes owner privileges while preserving entrant access
  * and historical records.
  */
-exports.removeOwnerPrivileges = onCall(async (request) => {
-    const db = getFirestore();
+async function removeOwnerPrivileges(db, request) {
     const adminId = request.auth?.uid;
     const ownerId = request.data?.ownerId;
 
@@ -34,9 +33,28 @@ exports.removeOwnerPrivileges = onCall(async (request) => {
             db.collection("campsites").where("ownerId", "==", ownerId)
         );
 
-        const lotteries = await transaction.get(
-            db.collection("lotteries")
+        const lotteryDocs = new Map();
+
+        const ownedLotteries = await transaction.get(
+            db.collection("lotteries").where("ownerId", "==", ownerId)
         );
+
+        for (const doc of ownedLotteries.docs) {
+            lotteryDocs.set(doc.id, doc);
+        }
+
+        for (const campsite of campsites.docs) {
+            const matches = await transaction.get(
+                db.collection("lotteries")
+                    .where("campsiteIds", "array-contains", campsite.id)
+            );
+
+            for (const doc of matches.docs) {
+                lotteryDocs.set(doc.id, doc);
+            }
+        }
+
+        const lotteries = { docs: [...lotteryDocs.values()] };
 
         const campsiteIds = new Set(campsites.docs.map(doc => doc.id));
         const affectedLotteryIds = new Set();
@@ -81,10 +99,26 @@ exports.removeOwnerPrivileges = onCall(async (request) => {
             }
         }
 
-        const reservations = await transaction.get(
-            db.collection("reservations")
-                .where("status", "==", "CONFIRMED")
-        );
+        const reservationDocs = new Map();
+
+        for (const [field, ids] of [
+            ["campsiteId", campsiteIds],
+            ["lotteryId", affectedLotteryIds]
+        ]) {
+            for (const id of ids) {
+                const matches = await transaction.get(
+                    db.collection("reservations").where(field, "==", id)
+                );
+
+                for (const doc of matches.docs) {
+                    if (doc.get("status") === "CONFIRMED") {
+                        reservationDocs.set(doc.id, doc);
+                    }
+                }
+            }
+        }
+
+        const reservations = { docs: [...reservationDocs.values()] };
 
         const cancellations = [];
         const availabilityChanges = new Map();
@@ -97,9 +131,14 @@ exports.removeOwnerPrivileges = onCall(async (request) => {
                 continue;
             }
 
-            const lottery = lotteries.docs.find(
-                doc => doc.id === data.lotteryId
-            );
+            let lottery = lotteryDocs.get(data.lotteryId);
+
+            if (!lottery && data.lotteryId) {
+                lottery = await transaction.get(
+                    db.collection("lotteries").doc(data.lotteryId)
+                );
+                lotteryDocs.set(data.lotteryId, lottery);
+            }
 
             const zone = lottery?.get("timeZone") || "UTC";
 
@@ -159,6 +198,17 @@ exports.removeOwnerPrivileges = onCall(async (request) => {
             }
         }
 
+        const writeCount = 1 + campsites.size +
+            lotteryUpdates.length + cancellations.length +
+            availabilityChanges.size;
+
+        if (writeCount > 500) {
+            throw new HttpsError(
+                "resource-exhausted",
+                "Too many affected records for one transaction."
+            );
+        }
+
         // Complete all reads before performing transaction writes.
         for (const change of availabilityChanges.values()) {
             const snapshot = await transaction.get(change.ref);
@@ -173,16 +223,7 @@ exports.removeOwnerPrivileges = onCall(async (request) => {
             }
         }
 
-        const writeCount = 1 + campsites.size +
-            lotteryUpdates.length + cancellations.length +
-            availabilityChanges.size;
 
-        if (writeCount > 500) {
-            throw new HttpsError(
-                "resource-exhausted",
-                "Too many affected records for one transaction."
-            );
-        }
 
         transaction.update(ownerRef, {
             isOwner: false,
@@ -220,4 +261,10 @@ exports.removeOwnerPrivileges = onCall(async (request) => {
             reservationsCancelled: cancellations.length
         };
     });
-});
+}
+
+exports.removeOwnerPrivileges = onCall(
+    request => removeOwnerPrivileges(getFirestore(), request)
+);
+
+exports.removeOwnerPrivilegesTransaction = removeOwnerPrivileges;
