@@ -64,7 +64,7 @@ fun CampsiteDetailsScreen(
     availabilityError: String = "",
     now: Instant = Instant.now(),
     onLotteryAction: () -> Unit = {},
-    onRatingClick: () -> Unit = {}
+    onRatingClick: () -> Unit = {},
     lotteryChoices: List<Lottery> = emptyList(),
     onSelectLottery: (String) -> Unit = {}
 ) {
