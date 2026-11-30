@@ -21,8 +21,10 @@ import com.charge.reservation.model.ReservationStatus
 import java.time.LocalDate
 
 /**
- * Displays the entrant's completed or cancelled reservations and allows
- * them to open the details of a previous reservation.
+ * Shows the entrant's completed stays or their cancelled and rejected bookings.
+ *
+ * @param showCancelled Whether to show cancelled and rejected bookings.
+ * @param onReservationClick Opens the selected reservation by ID.
  */
 @Composable
 fun PastReservationsScreen(
@@ -35,9 +37,10 @@ fun PastReservationsScreen(
     onBackClick: () -> Unit
 ) {
     val pastReservations = if (showCancelled) {
-        reservations.filter {
-            it.entrantId == entrantId &&
-                    it.status == ReservationStatus.CANCELLED
+        reservations.filter { reservation ->
+            reservation.entrantId == entrantId &&
+                (reservation.status == ReservationStatus.CANCELLED ||
+                    reservation.status == ReservationStatus.REJECTED)
         }
     } else {
         PastReservationFilter.filter(

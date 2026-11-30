@@ -37,6 +37,7 @@ import androidx.navigation.NavType
 import androidx.navigation.navArgument
 
 import com.charge.reservation.reservation.BookingsScreen
+import com.charge.reservation.owner.OwnerReservationsScreen
 import com.charge.reservation.owner.OwnerCampsiteDetailsScreen
 import com.charge.reservation.model.Campsite
 import com.charge.reservation.owner.OwnerCampsiteListScreen
@@ -48,7 +49,11 @@ import com.charge.reservation.owner.EditCampsiteScreen
 import com.charge.reservation.ui.AppBottomBar
 import com.charge.reservation.profile.ProfileMenuScreen
 import com.charge.reservation.admin.AdminMenuScreen
+import com.charge.reservation.admin.OwnerPrivilegeScreen
+import com.charge.reservation.repository.OwnerPrivilegeRepository
 import com.charge.reservation.admin.ReviewModerationScreen
+import com.charge.reservation.message.ReservationMessagingScreen
+import com.charge.reservation.message.ReservationMessagesScreen
 import com.charge.reservation.entrant.ExploreCampsitesScreen
 import com.charge.reservation.ui.CampsiteDetailsScreen
 import com.charge.reservation.repository.LotteryLookupRepository
@@ -606,7 +611,21 @@ fun AppNavigation(
             }
 
             composable("bookings") {
-                if (profile.isEntrant && !profile.removed) {
+                if (activeRole == "Owner" && profile.isOwner && !profile.removed) {
+                    when {
+                        isLoadingOwnerCampsites -> CircularProgressIndicator()
+                        ownerCampsitesError.isNotEmpty() -> Column {
+                            Text(ownerCampsitesError)
+                            Button(onClick = { ownerListRetry++ }) {
+                                Text("Retry")
+                            }
+                        }
+                        else -> OwnerReservationsScreen(
+                            ownerId = profile.id,
+                            campsites = ownerCampsites
+                        )
+                    }
+                } else if (profile.isEntrant && !profile.removed) {
                     BookingsScreen(
                         entrantId = profile.id,
                         onBackClick = {
@@ -785,8 +804,18 @@ fun AppNavigation(
                 )
             }
 
+            composable("reservationMessaging/{campsiteId}") { entry ->
+                val campsiteId = entry.arguments?.getString("campsiteId").orEmpty()
+                if (profile.isOwner && !profile.removed &&
+                    ownerCampsites.any { it.id == campsiteId }) {
+                    ReservationMessagingScreen(campsiteId)
+                } else {
+                    Text("Access denied.")
+                }
+            }
+
             composable("messages") {
-                Text("Messages, not connected yet")
+                ReservationMessagesScreen(userId = profile.id)
             }
 
             composable("policies") {
@@ -888,12 +917,25 @@ fun AppNavigation(
                         onNotificationLogsClick = {
                             navController.navigate("adminNotificationLogs")
                         },
+                        onOwnerPrivilegesClick = {
+                            navController.navigate("adminOwnerPrivileges")
+                        },
                         onReviewModerationClick = {
                             navController.navigate("adminReviewModeration")
                         },
                         onMessageLogsClick = {
                             navController.navigate("adminMessageLogs")
                         }
+                    )
+                } else {
+                    Text("Only administrators can view this page.")
+                }
+            }
+
+            composable("adminOwnerPrivileges") {
+                if (profile.isAdmin && !profile.removed) {
+                    OwnerPrivilegeScreen(
+                        onRemoveOwner = OwnerPrivilegeRepository()::removeOwnerPrivileges
                     )
                 } else {
                     Text("Only administrators can view this page.")
@@ -934,7 +976,7 @@ fun AppNavigation(
 
             composable("adminMessageLogs") {
                 if (profile.isAdmin && !profile.removed) {
-                    Text("Message logs, not connected yet")
+                    ReservationMessagesScreen(userId = profile.id, admin = true)
                 } else {
                     Text("Only administrators can view this page.")
                 }
@@ -1171,6 +1213,11 @@ fun AppNavigation(
                             lotteriesError = lotteriesError,
                             onRetryLotteries = { lotteriesRetry++ },
                             onRetryAvailability = { availabilityRetry++ },
+                            onMessageReservationClick = {
+                                campsite?.let {
+                                    navController.navigate("reservationMessaging/${Uri.encode(it.id)}")
+                                }
+                            },
                             onViewBookedDatesClick = {
                                 campsite?.let {
                                     navController.navigate(

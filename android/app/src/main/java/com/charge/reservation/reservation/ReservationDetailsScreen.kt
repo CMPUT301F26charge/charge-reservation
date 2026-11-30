@@ -30,9 +30,16 @@ import com.charge.reservation.model.ReservationStatus
 import java.io.IOException
 
 /**
- * Displays the saved details of a selected reservation.
- * Supports CSV export, cancellation of upcoming reservations,
- * and downloading cancellation confirmations.
+ * Shows a reservation's saved details, including the reason and time
+ * for a cancellation or rejection when recorded.
+ *
+ * @param reservation The selected reservation, or null if unavailable.
+ * @param campsiteName The campsite name to display.
+ * @param allowCsvExport Whether to offer the applicable CSV downloads.
+ * @param entrantId The entrant ID used to check cancellation eligibility.
+ * @param onCancelReservation Optional action that receives the reservation ID
+ * and callbacks for success and failure.
+ * @param onBackClick Returns to the reservation list.
  */
 @Composable
 fun ReservationDetailsScreen(
@@ -125,6 +132,22 @@ fun ReservationDetailsScreen(
 
         Text("Reservation ID: ${reservation.id}")
         Text("Status: ${reservation.status}")
+        if (reservation.status == ReservationStatus.CANCELLED ||
+            reservation.status == ReservationStatus.REJECTED
+        ) {
+            reservation.statusChangedAt?.let { changedAt ->
+                val label = if (reservation.status == ReservationStatus.REJECTED) {
+                    "Rejected on"
+                } else {
+                    "Cancelled on"
+                }
+                Text("$label: $changedAt")
+            }
+
+            reservation.statusChangeReason?.let { reason ->
+                Text("Reason: $reason")
+            }
+        }
         Text("Check-in: ${reservation.checkInDate ?: "Not specified"}")
         Text("Check-out: ${reservation.checkOutDate ?: "Not specified"}")
         Text("Guests: ${reservation.guestCount ?: "Not specified"}")
@@ -165,8 +188,6 @@ fun ReservationDetailsScreen(
             if (reservation.status == ReservationStatus.CANCELLED &&
                 reservation.statusChangedAt != null
             ) {
-                Text("Cancelled on: ${reservation.statusChangedAt}")
-
                 Button(
                     onClick = {
                         exportMessage = null
