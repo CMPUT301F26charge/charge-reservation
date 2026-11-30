@@ -1,4 +1,4 @@
-package com.charge.reservation
+﻿package com.charge.reservation
 
 import android.util.Log
 import androidx.compose.material3.Text
@@ -47,6 +47,7 @@ import com.charge.reservation.owner.EditCampsiteScreen
 import com.charge.reservation.ui.AppBottomBar
 import com.charge.reservation.profile.ProfileMenuScreen
 import com.charge.reservation.admin.AdminMenuScreen
+import com.charge.reservation.admin.ReviewModerationScreen
 import com.charge.reservation.entrant.ExploreCampsitesScreen
 import com.charge.reservation.ui.CampsiteDetailsScreen
 import com.charge.reservation.repository.LotteryLookupRepository
@@ -871,10 +872,21 @@ fun AppNavigation(
                         onNotificationLogsClick = {
                             navController.navigate("adminNotificationLogs")
                         },
+                        onReviewModerationClick = {
+                            navController.navigate("adminReviewModeration")
+                        },
                         onMessageLogsClick = {
                             navController.navigate("adminMessageLogs")
                         }
                     )
+                } else {
+                    Text("Only administrators can view this page.")
+                }
+            }
+
+            composable("adminReviewModeration") {
+                if (profile.isAdmin && !profile.removed) {
+                    ReviewModerationScreen()
                 } else {
                     Text("Only administrators can view this page.")
                 }
