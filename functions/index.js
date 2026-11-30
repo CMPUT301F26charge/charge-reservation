@@ -88,4 +88,5 @@ exports.runAutomaticLotteryDraws = onSchedule(
     }
 );
 
+exports.moderateReview = require('./reviewModeration').moderateReview;
 exports.sendReservationMessage = require('./reservationMessages').sendReservationMessage;
