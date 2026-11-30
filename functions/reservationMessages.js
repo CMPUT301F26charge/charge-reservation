@@ -1,4 +1,4 @@
-﻿const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 
 exports.sendReservationMessage = onCall(async (request) => {
@@ -40,7 +40,17 @@ exports.sendReservationMessage = onCall(async (request) => {
         );
 
         const checkout = reservation.get("checkOutDate");
-        const today = new Date().toISOString().slice(0, 10);
+        const lotteryId = reservation.get("lotteryId");
+        const lottery = lotteryId
+            ? await transaction.get(
+                db.collection("lotteries").doc(lotteryId)
+            )
+            : null;
+
+        const today = reservationLocalDate(
+            new Date(),
+            lottery?.get("timeZone")
+        );
 
         if (!campsite.exists ||
             campsite.get("ownerId") !== uid ||
@@ -67,3 +77,32 @@ exports.sendReservationMessage = onCall(async (request) => {
         return { success: true };
     });
 });
+
+function reservationLocalDate(now, timeZone) {
+    let formatter;
+
+    try {
+        formatter = new Intl.DateTimeFormat("en-CA", {
+            timeZone: timeZone || "UTC",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit"
+        });
+    } catch {
+        formatter = new Intl.DateTimeFormat("en-CA", {
+            timeZone: "UTC",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit"
+        });
+    }
+
+    const parts = Object.fromEntries(
+        formatter.formatToParts(now)
+            .map(part => [part.type, part.value])
+    );
+
+    return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+exports.reservationLocalDate = reservationLocalDate;

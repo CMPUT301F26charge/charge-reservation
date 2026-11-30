@@ -1,4 +1,4 @@
-﻿package com.charge.reservation.message
+package com.charge.reservation.message
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -10,6 +10,8 @@ import androidx.compose.ui.unit.dp
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.functions.FirebaseFunctions
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
 
 private data class ReservationRecipient(
     val id: String,
@@ -28,23 +30,45 @@ fun ReservationMessagingScreen(campsiteId: String) {
     var sending by remember { mutableStateOf(false) }
 
     DisposableEffect(campsiteId) {
+        var generation = 0
+        var disposed = false
+
         val listener = db.collection("reservations")
             .whereEqualTo("campsiteId", campsiteId)
+            .whereEqualTo("status", "CONFIRMED")
             .addSnapshotListener { snapshot, error ->
-                loading = false
+                val currentGeneration = ++generation
+
                 if (error != null) {
+                    loading = false
+                    recipients = emptyList()
+                    selected = null
                     feedback = error.localizedMessage ?: "Unable to load reservations."
-                } else {
-                    recipients = snapshot?.documents?.mapNotNull { doc ->
+                    return@addSnapshotListener
+                }
+
+                val documents = snapshot?.documents.orEmpty()
+                val lotteryIds = documents.mapNotNull {
+                    it.getString("lotteryId")?.takeIf { id -> id.isNotBlank() }
+                }.distinct()
+
+                val zones = mutableMapOf<String, ZoneId>()
+                var remaining = lotteryIds.size
+
+                fun publishRecipients() {
+                    if (disposed || currentGeneration != generation) return
+
+                    recipients = documents.mapNotNull { doc ->
                         val checkout = runCatching {
                             LocalDate.parse(doc.getString("checkOutDate"))
                         }.getOrNull()
 
                         val entrant = doc.getString("entrantId").orEmpty()
+                        val zone = zones[doc.getString("lotteryId")]
+                            ?: ZoneOffset.UTC
 
-                        if (doc.getString("status") != "CONFIRMED" ||
-                            checkout == null ||
-                            !checkout.isAfter(LocalDate.now()) ||
+                        if (checkout == null ||
+                            !checkout.isAfter(LocalDate.now(zone)) ||
                             entrant.isBlank()
                         ) return@mapNotNull null
 
@@ -53,11 +77,52 @@ fun ReservationMessagingScreen(campsiteId: String) {
                             entrant,
                             "${doc.get("checkInDate")} to ${doc.get("checkOutDate")}"
                         )
-                    } ?: emptyList()
+                    }
+
+                    if (recipients.none { it.id == selected?.id }) {
+                        selected = null
+                    }
+
+                    loading = false
+                }
+
+                if (lotteryIds.isEmpty()) {
+                    publishRecipients()
+                } else {
+                    lotteryIds.forEach { id ->
+                        db.collection("lotteries").document(id).get()
+                            .addOnCompleteListener { task ->
+                                if (disposed || currentGeneration != generation) {
+                                    return@addOnCompleteListener
+                                }
+
+                                if (!task.isSuccessful) {
+                                    generation++
+                                    recipients = emptyList()
+                                    selected = null
+                                    loading = false
+                                    feedback = "Unable to verify reservation time zones."
+                                    return@addOnCompleteListener
+                                }
+
+                                zones[id] = runCatching {
+                                    ZoneId.of(task.result.getString("timeZone"))
+                                }.getOrDefault(ZoneOffset.UTC)
+
+                                remaining--
+
+                                if (remaining == 0) {
+                                    publishRecipients()
+                                }
+                            }
+                    }
                 }
             }
 
-        onDispose { listener.remove() }
+        onDispose {
+            disposed = true
+            listener.remove()
+        }
     }
 
     Column(
