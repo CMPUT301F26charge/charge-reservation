@@ -89,3 +89,5 @@ exports.runAutomaticLotteryDraws = onSchedule(
 );
 
 exports.moderateReview = require('./reviewModeration').moderateReview;
+exports.adminRemoveCampsite = require('./adminRemoval').adminRemoveCampsite;
+exports.adminRemoveProfile = require('./adminRemoval').adminRemoveProfile;

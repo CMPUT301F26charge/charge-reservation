@@ -1,4 +1,4 @@
-﻿package com.charge.reservation.admin
+package com.charge.reservation.admin
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,51 +18,30 @@ fun AdminMenuScreen(
     onImagesClick: () -> Unit,
     onNotificationLogsClick: () -> Unit,
     onMessageLogsClick: () -> Unit,
-    onReviewModerationClick: () -> Unit = {},
+    onCampsitesClick: () -> Unit = {},
+    onReviewModerationClick: () -> Unit = {}
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
+        modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
-            text = "Admin",
-            fontSize = 28.sp
-        )
-
-        OutlinedButton(
-            onClick = onProfilesClick,
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        Text("Admin", fontSize = 28.sp)
+        OutlinedButton(onClick = onCampsitesClick, modifier = Modifier.fillMaxWidth()) {
+            Text("Browse campsites")
+        }
+        OutlinedButton(onClick = onProfilesClick, modifier = Modifier.fillMaxWidth()) {
             Text("Browse profiles")
         }
-
-        OutlinedButton(
-            onClick = onImagesClick,
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        OutlinedButton(onClick = onImagesClick, modifier = Modifier.fillMaxWidth()) {
             Text("Browse images")
         }
-
-        OutlinedButton(
-            onClick = onNotificationLogsClick,
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        OutlinedButton(onClick = onNotificationLogsClick, modifier = Modifier.fillMaxWidth()) {
             Text("Notification logs")
         }
-
-        OutlinedButton(
-            onClick = onMessageLogsClick,
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        OutlinedButton(onClick = onMessageLogsClick, modifier = Modifier.fillMaxWidth()) {
             Text("Message logs")
         }
-
-        OutlinedButton(
-            onClick = onReviewModerationClick,
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        OutlinedButton(onClick = onReviewModerationClick, modifier = Modifier.fillMaxWidth()) {
             Text("Manage ratings and reviews")
         }
     }

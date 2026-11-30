@@ -57,6 +57,10 @@ async function drawClosedLottery(db, lotteryId) {
 
         const lottery = lotterySnap.data();
 
+        if (lottery.removed === true) {
+            return { status: "removed", lotteryId };
+        }
+
         // Never draw a lottery twice.
         if (lottery.drawCompletedAt != null) {
             return {
