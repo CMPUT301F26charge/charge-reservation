@@ -170,9 +170,23 @@ fun CampsiteDetailsScreen(
                     campsite.location
                 }
 
-                uriHandler.openUri(
-                    "https://www.google.com/maps/search/?api=1&query=${Uri.encode(query)}"
-                )
+                try {
+                    val mapQuery = if (campsite.latitude != null &&
+                        campsite.longitude != null
+                    ) {
+                        "$query(${campsite.name})"
+                    } else {
+                        query
+                    }
+
+                    uriHandler.openUri(
+                        "geo:0,0?q=${Uri.encode(mapQuery)}"
+                    )
+                } catch (exception: Exception) {
+                    uriHandler.openUri(
+                        "https://www.google.com/maps/search/?api=1&query=${Uri.encode(query)}"
+                    )
+                }
             }
         ) {
             Text(campsite.location)
@@ -268,7 +282,17 @@ fun CampsiteDetailsScreen(
             Button(
                 onClick = onLotteryAction,
                 enabled = lotteryButtonState.enabled && !isLotteryActionWorking,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (lotteryButtonState == LotteryButtonState.LEAVE)
+                        colors.error
+                    else
+                        colors.primary,
+                    contentColor = if (lotteryButtonState == LotteryButtonState.LEAVE)
+                        colors.onError
+                    else
+                        colors.onPrimary
+                )
             ) {
                 if (isLotteryActionWorking) {
                     CircularProgressIndicator(
