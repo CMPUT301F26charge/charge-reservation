@@ -149,6 +149,13 @@ exports.sendEntrantReservationMessage = onCall(async (request) => {
             throw new HttpsError("permission-denied", "This reservation is not yours.");
         }
 
+        if (reservation.get("status") !== "CONFIRMED") {
+            throw new HttpsError(
+                "failed-precondition",
+                "A confirmed reservation is required."
+            );
+        }
+
         const campsiteId = reservation.get("campsiteId");
         if (typeof campsiteId !== "string" || !campsiteId) {
             throw new HttpsError("failed-precondition", "The reservation has no campsite.");
@@ -159,7 +166,10 @@ exports.sendEntrantReservationMessage = onCall(async (request) => {
         );
         const ownerId = campsite.get("ownerId");
 
-        if (!campsite.exists || typeof ownerId !== "string" || !ownerId) {
+        if (!campsite.exists ||
+            campsite.get("removed") === true ||
+            typeof ownerId !== "string" ||
+            !ownerId) {
             throw new HttpsError("failed-precondition", "The campsite owner is unavailable.");
         }
 
