@@ -161,8 +161,7 @@ class ReservationRepository {
                     ReservationValueParser.parseDate(day.get("date")) != nights[index] ||
                     booked == null ||
                     capacity == null ||
-                    booked < guestCount ||
-                    booked > capacity
+                    runCatching { ReservationCancellation.restoredBookedGuests(booked, capacity, guestCount) }.isFailure
                 ) {
                     throw IllegalStateException(
                         "Unable to restore campsite availability."
