@@ -1,13 +1,17 @@
+// Loads the entrant's bookings and opens reservation lists or details.
 package com.charge.reservation.reservation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -28,12 +32,16 @@ import com.charge.reservation.repository.ReservationRepository
  *
  * Loads reservations from Firestore and lets the entrant view details,
  * export CSV files and cancel upcoming reservations.
+ * @param entrantId identifies the signed-in entrant whose bookings are loaded.
+ * @param onBackClick returns to Explore from the booking list.
  */
 @Composable
 fun BookingsScreen(
     entrantId: String,
     onBackClick: () -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
     val repository = remember { ReservationRepository() }
 
     val campsiteRepository = remember { CampsiteRepository() }
@@ -130,11 +138,13 @@ fun BookingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.Center
+                    .background(colors.surfaceColorAtElevation(2.dp))
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                Text("My Active Reservations", style = typography.titleLarge, color = colors.onSurface)
                 CircularProgressIndicator()
-                Text("Loading reservations...")
+                Text("Loading reservations...", color = colors.onSurfaceVariant)
             }
         }
 
@@ -142,18 +152,16 @@ fun BookingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp),
+                    .background(colors.surfaceColorAtElevation(2.dp))
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("Unable to load reservations.")
-                Text(errorMessage ?: "")
+                ReservationScreenHeader("My Active Reservations", onBackClick)
+                Text("Unable to load reservations.", color = colors.error)
+                Text(errorMessage.orEmpty(), color = colors.onSurfaceVariant)
 
                 Button(onClick = { retryCount++ }) {
                     Text("Retry")
-                }
-
-                Button(onClick = onBackClick) {
-                    Text("Back")
                 }
             }
         }
