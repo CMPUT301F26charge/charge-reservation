@@ -87,3 +87,5 @@ exports.runAutomaticLotteryDraws = onSchedule(
         }
     }
 );
+
+exports.moderateReview = require('./reviewModeration').moderateReview;
