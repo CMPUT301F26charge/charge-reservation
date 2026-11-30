@@ -60,6 +60,7 @@ fun ReservationDetailsScreen(
     allowCsvExport: Boolean = false,
     entrantId: String = "",
     onCancelReservation: ((String, () -> Unit, (Exception) -> Unit) -> Unit)? = null,
+    onMessageOwnerClick: ((String) -> Unit)? = null,
     onBackClick: () -> Unit
 ) {
     val context = LocalContext.current
@@ -156,6 +157,20 @@ fun ReservationDetailsScreen(
             Text("Campsite ID: ${reservation.campsiteId}")
             Text("Lottery ID: ${reservation.lotteryId}")
             Text("Reserved on: ${reservation.createdAt ?: "Not specified"}")
+        }
+
+        if (onMessageOwnerClick != null &&
+            reservation.status == ReservationStatus.CONFIRMED
+        ) {
+            CampsiteDetailSection("Contact campsite owner") {
+                Text("Have a question about this reservation?")
+                OutlinedButton(
+                    onClick = { onMessageOwnerClick(reservation.id) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Message campsite owner")
+                }
+            }
         }
 
         val isRejected = reservation.status == ReservationStatus.REJECTED

@@ -56,6 +56,7 @@ import com.charge.reservation.repository.OwnerPrivilegeRepository
 import com.charge.reservation.admin.ReviewModerationScreen
 import com.charge.reservation.message.ReservationMessagingScreen
 import com.charge.reservation.message.ReservationMessagesScreen
+import com.charge.reservation.message.EntrantReservationMessagingScreen
 import com.charge.reservation.entrant.ExploreCampsitesScreen
 import com.charge.reservation.ui.CampsiteDetailsScreen
 import com.charge.reservation.repository.LotteryLookupRepository
@@ -130,6 +131,7 @@ fun AppNavigation(
         "ownerLotteryEntrants/{lotteryId}",
         "ownerBookedDates/{campsiteId}",
         "reservationMessaging/{campsiteId}",
+        "entrantReservationMessaging/{reservationId}",
         "createCampsite",
         "editCampsite/{campsiteId}",
         LOTTERY_FORM_ROUTE,
@@ -673,6 +675,11 @@ fun AppNavigation(
                     BookingsScreen(
                         entrantId = profile.id,
                         initialReservationId = reservationId,
+                        onMessageOwnerClick = { id ->
+                            navController.navigate(
+                                "entrantReservationMessaging/${Uri.encode(id)}"
+                            )
+                        },
                         onBackClick = {
                             // Return to the existing Home destination.
                             navController.navigate("home") {
@@ -841,6 +848,23 @@ fun AppNavigation(
                     ReservationMessagingScreen(campsiteId)
                 } else {
                     Text("Access denied.")
+                }
+            }
+
+            composable(
+                route = "entrantReservationMessaging/{reservationId}",
+                arguments = listOf(
+                    navArgument("reservationId") { type = NavType.StringType }
+                )
+            ) { entry ->
+                val reservationId = entry.arguments?.getString("reservationId").orEmpty()
+                if (profile.isEntrant && !profile.removed && reservationId.isNotBlank()) {
+                    EntrantReservationMessagingScreen(
+                        reservationId = reservationId,
+                        onBackClick = { navController.popBackStack() }
+                    )
+                } else {
+                    Text("Only entrants can message campsite owners.")
                 }
             }
 

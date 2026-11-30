@@ -240,6 +240,8 @@ private data class ReservationMessage(
     val campsiteId: String?,
     val senderId: String?,
     val recipientId: String?,
+    val senderName: String?,
+    val recipientName: String?,
     val content: String,
     val sentAt: String
 )
@@ -287,6 +289,8 @@ fun ReservationMessagesScreen(userId: String, admin: Boolean = false) {
                             campsiteId = document.getString("campsiteId"),
                             senderId = document.getString("senderId"),
                             recipientId = document.getString("recipientId"),
+                            senderName = document.getString("senderName"),
+                            recipientName = document.getString("recipientName"),
                             content = document.getString("content").orEmpty(),
                             sentAt = document.getTimestamp("createdAt")?.toDate()?.toString().orEmpty()
                         )
@@ -330,15 +334,23 @@ fun ReservationMessagesScreen(userId: String, admin: Boolean = false) {
         ) {
             items(messages, key = { it.id }) { message ->
                 val sender = if (admin) {
-                    message.senderId ?: "Unknown sender"
+                    message.senderName?.takeIf { it.isNotBlank() }
+                        ?: message.senderId
+                        ?: "Unknown sender"
                 } else {
-                    message.campsiteId?.let { campsiteNames[it] }?.trim()
-                        ?.takeIf { it.isNotEmpty() } ?: "Campsite owner"
+                    message.senderName?.takeIf { it.isNotBlank() }
+                        ?: message.campsiteId?.let { campsiteNames[it] }?.trim()
+                            ?.takeIf { it.isNotEmpty() }
+                        ?: "Campsite owner"
                 }
 
                 CampsiteDetailSection("From: $sender") {
                     if (admin) {
-                        Text("To: ${message.recipientId ?: "Unknown recipient"}")
+                        Text(
+                            "To: ${message.recipientName?.takeIf { it.isNotBlank() }
+                                ?: message.recipientId
+                                ?: "Unknown recipient"}"
+                        )
                     }
                     Text(message.content, color = colors.onSurface)
                     if (message.sentAt.isNotEmpty()) {

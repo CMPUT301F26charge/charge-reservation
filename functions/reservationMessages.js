@@ -106,3 +106,82 @@ function reservationLocalDate(now, timeZone) {
 }
 
 exports.reservationLocalDate = reservationLocalDate;
+
+/**
+ * US 01.14.01
+ * Allows an entrant to message the owner of a campsite they reserved.
+ * The reservation and both user roles are checked on the server so a caller
+ * cannot choose another entrant's reservation or an arbitrary recipient.
+ */
+exports.sendEntrantReservationMessage = onCall(async (request) => {
+    const uid = request.auth?.uid;
+
+    if (!uid) {
+        throw new HttpsError("unauthenticated", "Sign in required.");
+    }
+
+    const { reservationId, content } = request.data || {};
+
+    if (typeof reservationId !== "string" ||
+        !reservationId ||
+        reservationId.includes("/") ||
+        typeof content !== "string" ||
+        !content.trim() ||
+        content.length > 4000) {
+        throw new HttpsError("invalid-argument", "Invalid message.");
+    }
+
+    const db = getFirestore();
+
+    return db.runTransaction(async (transaction) => {
+        const entrantRef = db.collection("users").doc(uid);
+        const reservationRef = db.collection("reservations").doc(reservationId);
+        const [entrant, reservation] = await Promise.all([
+            transaction.get(entrantRef),
+            transaction.get(reservationRef)
+        ]);
+
+        if (!entrant.exists ||
+            entrant.get("isEntrant") !== true ||
+            entrant.get("removed") === true ||
+            !reservation.exists ||
+            reservation.get("entrantId") !== uid) {
+            throw new HttpsError("permission-denied", "This reservation is not yours.");
+        }
+
+        const campsiteId = reservation.get("campsiteId");
+        if (typeof campsiteId !== "string" || !campsiteId) {
+            throw new HttpsError("failed-precondition", "The reservation has no campsite.");
+        }
+
+        const campsite = await transaction.get(
+            db.collection("campsites").doc(campsiteId)
+        );
+        const ownerId = campsite.get("ownerId");
+
+        if (!campsite.exists || typeof ownerId !== "string" || !ownerId) {
+            throw new HttpsError("failed-precondition", "The campsite owner is unavailable.");
+        }
+
+        const owner = await transaction.get(db.collection("users").doc(ownerId));
+        if (!owner.exists ||
+            owner.get("isOwner") !== true ||
+            owner.get("removed") === true) {
+            throw new HttpsError("failed-precondition", "The campsite owner is unavailable.");
+        }
+
+        transaction.set(db.collection("messages").doc(), {
+            senderId: uid,
+            senderName: entrant.get("name") || reservation.get("entrantDisplayName") || "Entrant",
+            recipientId: ownerId,
+            recipientName: owner.get("name") || "Campsite owner",
+            reservationId,
+            campsiteId,
+            campsiteName: campsite.get("name") || "Campsite",
+            content: content.trim(),
+            createdAt: FieldValue.serverTimestamp()
+        });
+
+        return { success: true };
+    });
+});
