@@ -56,6 +56,7 @@ import com.charge.reservation.repository.OwnerPrivilegeRepository
 import com.charge.reservation.admin.ReviewModerationScreen
 import com.charge.reservation.message.ReservationMessagingScreen
 import com.charge.reservation.message.ReservationMessagesScreen
+import com.charge.reservation.admin.AdminMessageLogsScreen
 import com.charge.reservation.message.EntrantReservationMessagingScreen
 import com.charge.reservation.entrant.ExploreCampsitesScreen
 import com.charge.reservation.ui.CampsiteDetailsScreen
@@ -1030,7 +1031,7 @@ fun AppNavigation(
 
             composable("adminMessageLogs") {
                 if (profile.isAdmin && !profile.removed) {
-                    ReservationMessagesScreen(userId = profile.id, admin = true)
+                    AdminMessageLogsScreen(userId = profile.id)
                 } else {
                     Text("Only administrators can view this page.")
                 }

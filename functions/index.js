@@ -151,3 +151,4 @@ exports.adminRemoveCampsite = require('./adminRemoval').adminRemoveCampsite;
 exports.adminRemoveProfile = require('./adminRemoval').adminRemoveProfile;
 exports.sendReservationMessage = require('./reservationMessages').sendReservationMessage;
 exports.sendEntrantReservationMessage = require('./reservationMessages').sendEntrantReservationMessage;
+exports.listAdminMessageLogs = require('./adminMessageLogs').listAdminMessageLogs;
