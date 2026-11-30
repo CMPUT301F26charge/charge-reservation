@@ -1,7 +1,7 @@
-﻿const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { getFirestore } = require("firebase-admin/firestore");
 
-exports.moderateReview = onCall(async (request) => {
+async function moderateReview(db, request) {
     if (!request.auth) {
         throw new HttpsError("unauthenticated", "Sign in required.");
     }
@@ -18,7 +18,7 @@ exports.moderateReview = onCall(async (request) => {
         throw new HttpsError("invalid-argument", "Invalid moderation request.");
     }
 
-    const db = getFirestore();
+
 
     return db.runTransaction(async (transaction) => {
         const admin = await transaction.get(
@@ -65,4 +65,10 @@ exports.moderateReview = onCall(async (request) => {
 
         return { success: true };
     });
-});
+}
+
+exports.moderateReview = onCall(
+    request => moderateReview(getFirestore(), request)
+);
+
+exports.moderateReviewTransaction = moderateReview;
