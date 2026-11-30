@@ -87,3 +87,5 @@ exports.runAutomaticLotteryDraws = onSchedule(
         }
     }
 );
+
+exports.sendReservationMessage = require('./reservationMessages').sendReservationMessage;
