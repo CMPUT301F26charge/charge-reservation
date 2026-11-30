@@ -1,4 +1,4 @@
-package com.charge.reservation
+﻿package com.charge.reservation
 
 import android.util.Log
 import androidx.compose.material3.Text
@@ -47,6 +47,8 @@ import com.charge.reservation.owner.EditCampsiteScreen
 import com.charge.reservation.ui.AppBottomBar
 import com.charge.reservation.profile.ProfileMenuScreen
 import com.charge.reservation.admin.AdminMenuScreen
+import com.charge.reservation.message.ReservationMessagingScreen
+import com.charge.reservation.message.ReservationMessagesScreen
 import com.charge.reservation.entrant.ExploreCampsitesScreen
 import com.charge.reservation.ui.CampsiteDetailsScreen
 import com.charge.reservation.repository.LotteryLookupRepository
@@ -769,8 +771,18 @@ fun AppNavigation(
                 )
             }
 
+            composable("reservationMessaging/{campsiteId}") { entry ->
+                val campsiteId = entry.arguments?.getString("campsiteId").orEmpty()
+                if (profile.isOwner && !profile.removed &&
+                    ownerCampsites.any { it.id == campsiteId }) {
+                    ReservationMessagingScreen(campsiteId)
+                } else {
+                    Text("Access denied.")
+                }
+            }
+
             composable("messages") {
-                Text("Messages, not connected yet")
+                ReservationMessagesScreen(userId = profile.id)
             }
 
             composable("policies") {
@@ -906,7 +918,7 @@ fun AppNavigation(
 
             composable("adminMessageLogs") {
                 if (profile.isAdmin && !profile.removed) {
-                    Text("Message logs, not connected yet")
+                    ReservationMessagesScreen(userId = profile.id, admin = true)
                 } else {
                     Text("Only administrators can view this page.")
                 }
@@ -1143,6 +1155,11 @@ fun AppNavigation(
                             lotteriesError = lotteriesError,
                             onRetryLotteries = { lotteriesRetry++ },
                             onRetryAvailability = { availabilityRetry++ },
+                            onMessageReservationClick = {
+                                campsite?.let {
+                                    navController.navigate("reservationMessaging/${Uri.encode(it.id)}")
+                                }
+                            },
                             onViewBookedDatesClick = {
                                 campsite?.let {
                                     navController.navigate(

@@ -1,4 +1,4 @@
-package com.charge.reservation.owner
+﻿package com.charge.reservation.owner
 
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.layout.ContentScale
@@ -68,7 +68,8 @@ fun OwnerCampsiteDetailsScreen(
     onCreateLotteryClick: () -> Unit,
     onEditLotteryClick: (String) -> Unit,
     onShareLotteryClick: (String) -> Unit,
-    onJoinSharedLotteryClick: () -> Unit
+    onJoinSharedLotteryClick: () -> Unit,
+    onMessageReservationClick: () -> Unit = {}
 ) {
     var now by remember(campsite?.id) {
         mutableStateOf(Instant.now())
@@ -108,6 +109,10 @@ fun OwnerCampsiteDetailsScreen(
         }
 
         CampsiteQrButton(campsite)
+
+        Button(onClick = onMessageReservationClick) {
+            Text("Message reservation holder")
+        }
 
         Button(onClick = onViewBookedDatesClick) {
             Text("View booked dates")
