@@ -22,15 +22,15 @@ private data class BottomTab(
 )
 
 /**
- * Renders the tabs for the active role and highlights the current destination.
+ * Renders the tabs for the active role and highlights the selected tab.
  * @param activeRole the role whose tabs are visible, or null before role selection.
- * @param currentRoute the route currently shown.
+ * @param selectedRoute the top-level tab route, including while one of its details is open.
  * @param onNavigate opens the route for a tapped tab.
  */
 @Composable
 fun AppBottomBar(
     activeRole: String?,
-    currentRoute: String?,
+    selectedRoute: String,
     onNavigate: (String) -> Unit
 ) {
     val tabs = when (activeRole) {
@@ -61,34 +61,6 @@ fun AppBottomBar(
 
     if (tabs.isEmpty()) return
 
-    // These screens belong to the owner's Campsites tab.
-    val selectedRoute = when (currentRoute) {
-        "ownerCampsiteDetails/{campsiteId}",
-        "ownerBookedDates/{campsiteId}",
-        "ownerLotteryEntrants/{lotteryId}",
-        "createCampsite",
-        "createLottery/{campsiteId}" -> "ownerCampsites"
-
-        "personalInfo",
-        "settings",
-        "messages",
-        "policies" -> "profile"
-
-        "notifications" -> {
-            if (activeRole == "Admin") {
-                "admin"
-            } else {
-                "profile"
-            }
-        }
-
-        "adminProfiles",
-        "adminImages",
-        "adminNotificationLogs",
-        "adminMessageLogs" -> "admin"
-
-        else -> currentRoute
-    }
     NavigationBar {
         tabs.forEach { tab ->
             NavigationBarItem(

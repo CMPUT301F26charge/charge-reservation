@@ -33,6 +33,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.res.painterResource
+import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 
@@ -81,6 +82,12 @@ import com.charge.reservation.notifications.SentNotificationsScreen
 import com.charge.reservation.admin.AdminImagesRoute
 
 private const val LOTTERY_FORM_ROUTE = "createLottery/{campsiteId}?lotteryId={lotteryId}"
+private const val BOOKINGS_ROUTE = "bookings?reservationId={reservationId}"
+
+private val bottomTabRoutes = setOf(
+    "home", "lotteries", "ownerCampsites", "ownerLotteries",
+    "bookings", "profile", "adminCampsites", "admin"
+)
 
 /**
  * Connects role navigation with profile, campsite, lottery, and booking screens.
@@ -98,6 +105,20 @@ fun AppNavigation(
     val navController = rememberNavController()
     val currentScreenEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentScreenEntry?.destination?.route
+    var selectedTabRoute by rememberSaveable(profile.id) { mutableStateOf("home") }
+
+    // Detail screens keep the tab that was selected before they opened.
+    DisposableEffect(navController, profile.id) {
+        val listener = NavController.OnDestinationChangedListener { _, destination, _ ->
+            val route = destination.route?.substringBefore('?')
+            if (route != null && route in bottomTabRoutes) {
+                selectedTabRoute = route
+            }
+        }
+        navController.addOnDestinationChangedListener(listener)
+        onDispose { navController.removeOnDestinationChangedListener(listener) }
+    }
+
     val showBackButton = currentRoute in listOf(
         "ownerCampsiteDetails/{campsiteId}",
         "shareLotteryInvitation/{lotteryId}",
@@ -118,6 +139,8 @@ fun AppNavigation(
         "policies",
         "campsiteReviews/{campsiteId}",
         "createReview/{campsiteId}",
+        "adminOwnerPrivileges",
+        "adminReviewModeration",
         "adminProfiles",
         "adminImages",
         "adminNotificationLogs",
@@ -271,9 +294,9 @@ fun AppNavigation(
         bottomBar = {
             AppBottomBar(
                 activeRole = activeRole,
-                currentRoute = currentRoute,
+                selectedRoute = selectedTabRoute,
                 onNavigate = { route ->
-                    if (currentRoute != route) {
+                    if (currentRoute?.substringBefore('?') != route) {
                         navController.navigate(route) {
                             popUpTo("home")
                             launchSingleTop = true
@@ -563,7 +586,14 @@ fun AppNavigation(
                         lotteryId = lotteryId,
                         initialCampsiteId = campsiteId,
                         onBack = { navController.popBackStack() },
-                        onBooked = { navController.popBackStack() }
+                        onBooked = { navController.popBackStack() },
+                        onViewBooking = { reservationId ->
+                            selectedRole = "Entrant"
+                            navController.navigate("bookings?reservationId=${Uri.encode(reservationId)}") {
+                                popUpTo("home")
+                                launchSingleTop = true
+                            }
+                        }
                     )
                 }
             }
@@ -598,7 +628,17 @@ fun AppNavigation(
                 }
             }
 
-            composable("bookings") {
+            composable(
+                route = BOOKINGS_ROUTE,
+                arguments = listOf(
+                    navArgument("reservationId") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    }
+                )
+            ) { entry ->
+                val reservationId = entry.arguments?.getString("reservationId")
                 if (activeRole == "Owner" && profile.isOwner && !profile.removed) {
                     when {
                         isLoadingOwnerCampsites -> CircularProgressIndicator()
@@ -616,6 +656,7 @@ fun AppNavigation(
                 } else if (profile.isEntrant && !profile.removed) {
                     BookingsScreen(
                         entrantId = profile.id,
+                        initialReservationId = reservationId,
                         onBackClick = {
                             // Return to the existing Home destination.
                             navController.navigate("home") {

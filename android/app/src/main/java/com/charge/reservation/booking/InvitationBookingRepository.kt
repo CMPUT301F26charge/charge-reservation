@@ -310,7 +310,13 @@ class InvitationBookingRepository(
 
             // ---- Writes ----
             nightRefs.forEach { ref ->
-                tx.update(ref, "bookedGuests", FieldValue.increment(guestCount.toLong()))
+                tx.update(
+                    ref,
+                    mapOf(
+                        "bookedGuests" to FieldValue.increment(guestCount.toLong()),
+                        "lastReservationId" to reservationRef.id
+                    )
+                )
             }
 
             val bookingTimestamp = Timestamp.now()

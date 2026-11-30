@@ -173,8 +173,10 @@ class ReservationRepository {
             nightRefs.forEach { reference ->
                 transaction.update(
                     reference,
-                    "bookedGuests",
-                    FieldValue.increment(-guestCount.toLong())
+                    mapOf(
+                        "bookedGuests" to FieldValue.increment(-guestCount.toLong()),
+                        "lastReservationId" to reservationRef.id
+                    )
                 )
             }
 
