@@ -64,7 +64,7 @@ fun CampsiteDetailsScreen(
     availabilityError: String = "",
     now: Instant = Instant.now(),
     onLotteryAction: () -> Unit = {},
-    onRatingClick: () -> Unit = {}
+    onRatingClick: () -> Unit = {},
     lotteryChoices: List<Lottery> = emptyList(),
     onSelectLottery: (String) -> Unit = {}
 ) {
@@ -105,7 +105,7 @@ fun CampsiteDetailsScreen(
                 contentPadding = PaddingValues(0.dp)
             ) {
                 Text(
-                    "‹",
+                    "â€¹",
                     fontSize = 30.sp,
                     color = Color.Black
                 )
@@ -176,8 +176,8 @@ fun CampsiteDetailsScreen(
                     } else {
                         ""
                     }
-                    "★ ${String.format(Locale.US, "%.2f", average)}$count  Reviews ›"
-                } ?: "No ratings yet  Reviews ›",
+                    "â˜… ${String.format(Locale.US, "%.2f", average)}$count  Reviews â€º"
+                } ?: "No ratings yet  Reviews â€º",
                 color = Color(0xFF996A00),
                 fontSize = 14.sp,
                 modifier = Modifier
@@ -294,7 +294,7 @@ fun CampsiteDetailsScreen(
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
                 Text(campsite.location, color = Color.Black)
-                Text("View map location →", color = green)
+                Text("View map location â†’", color = green)
             }
         }
 
@@ -348,7 +348,7 @@ fun CampsiteDetailsScreen(
                         val start = choice.bookingStartDate
                         val end = choice.bookingEndDate
                         val label = if (start != null && end != null) {
-                            "$code · $start to $end"
+                            "$code Â· $start to $end"
                         } else {
                             code
                         }

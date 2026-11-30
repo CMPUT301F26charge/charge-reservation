@@ -40,6 +40,27 @@ class ReservationRepository {
         onSuccess: () -> Unit,
         onFailure: (Exception) -> Unit
     ) {
+        changeReservationStatus(reservationId, false, onSuccess, onFailure)
+    }
+
+    /**
+     * Rejects an upcoming reservation belonging to the owner's campsite.
+     * Restores nightly availability in the same transaction.
+     */
+    fun rejectReservation(
+        reservationId: String,
+        onSuccess: () -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        changeReservationStatus(reservationId, true, onSuccess, onFailure)
+    }
+
+    private fun changeReservationStatus(
+        reservationId: String,
+        rejectAsOwner: Boolean,
+        onSuccess: () -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
         val entrantId = FirebaseAuth.getInstance().currentUser?.uid
 
         if (entrantId == null) {
@@ -87,8 +108,25 @@ class ReservationRepository {
                 ZoneId.of(it)
             } ?: ZoneId.systemDefault()
 
-            if (!ReservationCancellation.canCancel(
-                    reservation, entrantId, LocalDate.now(zone)
+            val authorized = if (rejectAsOwner) {
+                val campsite = transaction.get(
+                    firestore.collection("campsites")
+                        .document(reservation.campsiteId)
+                )
+                val profile = transaction.get(
+                    firestore.collection("users").document(entrantId)
+                )
+                campsite.exists() &&
+                    campsite.getString("ownerId") == entrantId &&
+                    campsite.getBoolean("removed") != true &&
+                    profile.getBoolean("isOwner") == true &&
+                    profile.getBoolean("removed") != true
+            } else {
+                reservation.entrantId == entrantId
+            }
+
+            if (!authorized || !ReservationCancellation.canCancel(
+                    reservation, reservation.entrantId, LocalDate.now(zone)
                 )
             ) {
                 throw IllegalStateException(
@@ -144,9 +182,9 @@ class ReservationRepository {
             transaction.update(
                 reservationRef,
                 mapOf(
-                    "status" to ReservationStatus.CANCELLED.name,
+                    "status" to if (rejectAsOwner) ReservationStatus.REJECTED.name else ReservationStatus.CANCELLED.name,
                     "statusChangedAt" to FieldValue.serverTimestamp(),
-                    "statusChangeReason" to "Cancelled by entrant"
+                    "statusChangeReason" to if (rejectAsOwner) "Rejected by campsite owner" else "Cancelled by entrant"
                 )
             )
 
@@ -196,6 +234,21 @@ class ReservationRepository {
             .whereEqualTo("campsiteId", campsiteId)
             .whereEqualTo("status", ReservationStatus.CONFIRMED.name)
 
+        return listenToReservations(query, onSuccess, onFailure)
+    }
+
+    /**
+     * Observes all reservations for a campsite.
+     * Callers must supply a campsite belonging to the current owner.
+     */
+    fun listenToCampsiteReservations(
+        campsiteId: String,
+        onSuccess: (List<Reservation>) -> Unit,
+        onFailure: (Exception) -> Unit
+    ): ListenerRegistration {
+        require(campsiteId.isNotBlank())
+        val query = firestore.collection("reservations")
+            .whereEqualTo("campsiteId", campsiteId)
         return listenToReservations(query, onSuccess, onFailure)
     }
 
