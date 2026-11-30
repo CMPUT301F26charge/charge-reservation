@@ -16,6 +16,7 @@ import com.charge.reservation.model.Reservation
 import com.charge.reservation.model.ReservationStatus
 import com.charge.reservation.repository.ReservationRepository
 import com.charge.reservation.reservation.ReservationDetailsScreen
+import com.charge.reservation.reservation.bookingCampsiteName
 import com.charge.reservation.ui.CampsiteDetailSection
 import java.time.LocalDate
 
@@ -63,7 +64,7 @@ object OwnerReservationFilter {
 
 /**
  * Lists reservations for the current owner's campsites and opens their details.
- * The owner can reject upcoming confirmed reservations after confirmation.
+ * Displays guest names when available and allows the owner to reject upcoming stays.
  *
  * @param ownerId Firebase UID of the current owner.
  * @param campsites Campsites to display after filtering by [ownerId].
@@ -140,8 +141,8 @@ fun OwnerReservationsScreen(
         ReservationDetailsScreen(
             reservation = reservation,
             campsiteName = reservation?.let {
-                campsiteNames[it.campsiteId] ?: it.campsiteId
-            } ?: "Unknown campsite",
+                campsiteNames.bookingCampsiteName(it.campsiteId)
+            } ?: "Campsite unavailable",
             onBackClick = { detailsReservationId = null }
         )
         return
@@ -219,13 +220,15 @@ fun OwnerReservationsScreen(
                 ) {
                     items(visibleReservations, key = { it.id }) { reservation ->
                         CampsiteDetailSection(
-                            title = campsiteNames[reservation.campsiteId] ?: reservation.campsiteId,
+                            title = campsiteNames.bookingCampsiteName(reservation.campsiteId),
                             modifier = Modifier.clickable(onClickLabel = "Open reservation details") {
                                 detailsReservationId = reservation.id
                             }
                         ) {
                             Text("Reservation: ${reservation.id}")
-                            Text("Entrant: ${reservation.entrantId}")
+                            val guestName = reservation.entrantDisplayName?.trim()
+                                ?.takeIf { it.isNotEmpty() } ?: "Name unavailable"
+                            Text("Guest: $guestName")
                             Text("Check-in: ${reservation.checkInDate}")
                             Text("Check-out: ${reservation.checkOutDate}")
                             Text("Guests: ${reservation.guestCount ?: 0}")

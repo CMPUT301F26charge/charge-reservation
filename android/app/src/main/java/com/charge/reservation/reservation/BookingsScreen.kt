@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -31,14 +32,16 @@ import com.charge.reservation.repository.ReservationRepository
  * Displays the authenticated entrant's active, past and cancelled reservations.
  *
  * Loads reservations from Firestore and lets the entrant view details,
- * export CSV files and cancel upcoming reservations.
+ * export CSV files and cancel upcoming reservations. Campsite labels use active listing names.
  * @param entrantId identifies the signed-in entrant whose bookings are loaded.
  * @param onBackClick returns to Explore from the booking list.
+ * @param initialReservationId opens a booking from the entrant's reservation list when provided.
  */
 @Composable
 fun BookingsScreen(
     entrantId: String,
-    onBackClick: () -> Unit
+    onBackClick: () -> Unit,
+    initialReservationId: String? = null
 ) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
@@ -62,8 +65,8 @@ fun BookingsScreen(
         mutableStateOf<String?>(null)
     }
 
-    var selectedReservationId by remember(entrantId) {
-        mutableStateOf<String?>(null)
+    var selectedReservationId by rememberSaveable(entrantId, initialReservationId) {
+        mutableStateOf(initialReservationId)
     }
 
     var showingPastReservations by remember(entrantId) {
@@ -175,9 +178,8 @@ fun BookingsScreen(
             ReservationDetailsScreen(
                 reservation = selectedReservation,
                 campsiteName = selectedReservation?.let { reservation ->
-                    campsiteNames[reservation.campsiteId]
-                        ?: reservation.campsiteId
-                } ?: "Unknown campsite",
+                    campsiteNames.bookingCampsiteName(reservation.campsiteId)
+                } ?: "Campsite unavailable",
                 allowCsvExport = true,
                 entrantId = entrantId,
                 onCancelReservation = { reservationId, onSuccess, onFailure ->

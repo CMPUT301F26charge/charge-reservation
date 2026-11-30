@@ -1,4 +1,4 @@
-
+// Loads saved reservations and handles cancellation or rejection.
 package com.charge.reservation.repository
 
 import java.time.Instant
@@ -173,8 +173,10 @@ class ReservationRepository {
             nightRefs.forEach { reference ->
                 transaction.update(
                     reference,
-                    "bookedGuests",
-                    FieldValue.increment(-guestCount.toLong())
+                    mapOf(
+                        "bookedGuests" to FieldValue.increment(-guestCount.toLong()),
+                        "lastReservationId" to reservationRef.id
+                    )
                 )
             }
 
@@ -276,6 +278,7 @@ class ReservationRepository {
                             campsiteId = document.getString("campsiteId") ?: "",
                             lotteryId = document.getString("lotteryId") ?: "",
                             entrantId = document.getString("entrantId") ?: "",
+                            entrantDisplayName = document.get("entrantDisplayName") as? String,
                             checkInDate = ReservationValueParser.parseDate(
                                 document.get("checkInDate")
                             ),

@@ -91,7 +91,7 @@ fun ActiveReservationsScreen(
                     key = { it.id }
                 ) { reservation ->
                     CampsiteDetailSection(
-                        title = campsiteNames[reservation.campsiteId] ?: reservation.campsiteId,
+                        title = campsiteNames.bookingCampsiteName(reservation.campsiteId),
                         modifier = Modifier.clickable(onClickLabel = "Open reservation details") {
                             onReservationClick(reservation.id)
                         }

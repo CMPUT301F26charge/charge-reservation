@@ -1,4 +1,5 @@
-﻿package com.charge.reservation.booking
+﻿// Displays a lottery invitation, takes a booking, and shows its confirmation.
+package com.charge.reservation.booking
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -66,12 +67,14 @@ private val fullDateFormatter = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy")
 private val deadlineFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy h:mm a z")
 
 /**
- * Stateful entry point. Navigate here when the user taps "Open invitation":
+ * Loads the invitation and submits the signed-in entrant's booking.
  *
- *     navController.navigate("invitation/$lotteryId")
- *     navController.navigate("invitation/$lotteryId?campsiteId=$campsiteId") // campsite preselected
- *
- * @param initialCampsiteId campsite to start on when the lottery has several, or null for the first
+ * @param lotteryId identifies the lottery that issued the invitation.
+ * @param onBack returns to the previous screen.
+ * @param onBooked closes the confirmation when Done is tapped, with the reservation ID.
+ * @param initialCampsiteId preselects a campsite, or starts on the first one if null.
+ * @param viewModel loads the invitation, validates the selection, and submits the booking.
+ * @param onViewBooking opens the saved reservation by ID if the action is available.
  */
 @Composable
 fun InvitationBookingScreen(
@@ -82,7 +85,8 @@ fun InvitationBookingScreen(
     viewModel: InvitationBookingViewModel = viewModel(
         key = "invitation-$lotteryId",
         factory = InvitationBookingViewModel.factory(lotteryId, initialCampsiteId)
-    )
+    ),
+    onViewBooking: ((reservationId: String) -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -90,6 +94,7 @@ fun InvitationBookingScreen(
         state = state,
         onBack = onBack,
         onDone = onBooked,
+        onViewBooking = onViewBooking,
         onRetry = viewModel::load,
         onSelectCampsite = viewModel::selectCampsite,
         onGuestCountChange = viewModel::setGuestCount,
@@ -100,7 +105,12 @@ fun InvitationBookingScreen(
     )
 }
 
-/** Stateless UI: easy to test with createComposeRule() and a hand-built [BookingUiState]. */
+/**
+ * Renders the booking form or its outcome from [BookingUiState].
+ *
+ * @param onDone closes a successful confirmation with the reservation ID.
+ * @param onViewBooking opens a successful confirmation's reservation by ID.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InvitationBookingContent(
@@ -113,7 +123,8 @@ fun InvitationBookingContent(
     onNightTapped: (LocalDate) -> Unit,
     onClearSelection: () -> Unit,
     onBook: () -> Unit,
-    onMessageShown: () -> Unit
+    onMessageShown: () -> Unit,
+    onViewBooking: ((reservationId: String) -> Unit)? = null
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     var showRules by rememberSaveable { mutableStateOf(false) }
@@ -208,7 +219,8 @@ fun InvitationBookingContent(
                         ),
                         onDoneClick = {
                             onDone(confirmation.reservationId)
-                        }
+                        },
+                        onViewBooking = onViewBooking
                     )
                 }
                 else -> BookingForm(
@@ -290,7 +302,7 @@ private fun BookingForm(
                         onClick = { onGuestCountChange(state.guestCount - 1) },
                         enabled = state.guestCount > 1,
                         modifier = Modifier.semantics { contentDescription = "Fewer guests" }
-                    ) { Text("âˆ’") }
+                    ) { Text("\u2212") }
                     Text(
                         "${state.guestCount}",
                         style = MaterialTheme.typography.titleMedium,
