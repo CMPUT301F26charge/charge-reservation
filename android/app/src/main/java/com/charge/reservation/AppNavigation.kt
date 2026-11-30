@@ -50,6 +50,7 @@ import com.charge.reservation.profile.ProfileMenuScreen
 import com.charge.reservation.admin.AdminMenuScreen
 import com.charge.reservation.admin.OwnerPrivilegeScreen
 import com.charge.reservation.repository.OwnerPrivilegeRepository
+import com.charge.reservation.admin.ReviewModerationScreen
 import com.charge.reservation.entrant.ExploreCampsitesScreen
 import com.charge.reservation.ui.CampsiteDetailsScreen
 import com.charge.reservation.repository.LotteryLookupRepository
@@ -891,6 +892,9 @@ fun AppNavigation(
                         onOwnerPrivilegesClick = {
                             navController.navigate("adminOwnerPrivileges")
                         },
+                        onReviewModerationClick = {
+                            navController.navigate("adminReviewModeration")
+                        },
                         onMessageLogsClick = {
                             navController.navigate("adminMessageLogs")
                         }
@@ -905,6 +909,14 @@ fun AppNavigation(
                     OwnerPrivilegeScreen(
                         onRemoveOwner = OwnerPrivilegeRepository()::removeOwnerPrivileges
                     )
+                } else {
+                    Text("Only administrators can view this page.")
+                }
+            }
+
+            composable("adminReviewModeration") {
+                if (profile.isAdmin && !profile.removed) {
+                    ReviewModerationScreen()
                 } else {
                     Text("Only administrators can view this page.")
                 }

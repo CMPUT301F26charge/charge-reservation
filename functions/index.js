@@ -89,3 +89,4 @@ exports.runAutomaticLotteryDraws = onSchedule(
 );
 
 exports.removeOwnerPrivileges = require('./ownerPrivileges').removeOwnerPrivileges;
+exports.moderateReview = require('./reviewModeration').moderateReview;

@@ -1,4 +1,4 @@
-﻿package com.charge.reservation.admin
+package com.charge.reservation.admin
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,7 +18,8 @@ fun AdminMenuScreen(
     onImagesClick: () -> Unit,
     onNotificationLogsClick: () -> Unit,
     onMessageLogsClick: () -> Unit,
-    onOwnerPrivilegesClick: () -> Unit = {}
+    onOwnerPrivilegesClick: () -> Unit = {},
+    onReviewModerationClick: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -64,6 +65,13 @@ fun AdminMenuScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("Manage owner privileges")
+        }
+
+        OutlinedButton(
+            onClick = onReviewModerationClick,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Manage ratings and reviews")
         }
     }
 }
