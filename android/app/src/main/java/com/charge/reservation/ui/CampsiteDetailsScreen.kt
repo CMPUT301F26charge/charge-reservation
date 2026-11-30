@@ -268,7 +268,17 @@ fun CampsiteDetailsScreen(
             Button(
                 onClick = onLotteryAction,
                 enabled = lotteryButtonState.enabled && !isLotteryActionWorking,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (lotteryButtonState == LotteryButtonState.LEAVE)
+                        colors.error
+                    else
+                        colors.primary,
+                    contentColor = if (lotteryButtonState == LotteryButtonState.LEAVE)
+                        colors.onError
+                    else
+                        colors.onPrimary
+                )
             ) {
                 if (isLotteryActionWorking) {
                     CircularProgressIndicator(
