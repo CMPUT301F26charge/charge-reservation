@@ -281,3 +281,55 @@ test("only active entrants can win, including entrants who opted out", async () 
     );
     assert.equal(fake.notifications.size, 0);
 });
+
+test("US 02.05.01: does not draw before registration closes", async () => {
+    const fake = createFakeFirestore();
+
+    fake.lotteryData.registrationEndAt = {
+        toDate: () => new Date("2099-01-01T00:00:00Z")
+    };
+
+    const result = await drawClosedLottery(fake.db, fake.lotteryId);
+
+    assert.equal(result.status, "not_closed");
+    assert.equal(fake.lotteryData.drawCompletedAt, null);
+    assert.equal(fake.notifications.size, 0);
+    assert.ok(fake.participants.every(p => p.status === "WAITING"));
+});
+
+test("US 02.05.01: rejects a lottery without a valid winner count", async () => {
+    const fake = createFakeFirestore();
+    fake.lotteryData.winnerCount = 0;
+
+    await assert.rejects(
+        drawClosedLottery(fake.db, fake.lotteryId),
+        /Invalid configured winner count/
+    );
+
+    assert.equal(fake.lotteryData.drawCompletedAt, null);
+    assert.equal(fake.notifications.size, 0);
+});
+
+test("US 02.05.01: handles a lottery with no entrants", async () => {
+    const fake = createFakeFirestore([]);
+
+    const result = await drawClosedLottery(fake.db, fake.lotteryId);
+
+    assert.equal(result.status, "completed");
+    assert.equal(result.totalEntrants, 0);
+    assert.equal(result.winnersSelected, 0);
+    assert.equal(fake.notifications.size, 0);
+    assert.equal(fake.lotteryData.waitlistCount, 0);
+    assert.ok(fake.lotteryData.drawCompletedAt instanceof Date);
+});
+
+test("US 02.05.01: rejects a missing lottery ID", async () => {
+    const fake = createFakeFirestore();
+
+    await assert.rejects(
+        drawClosedLottery(fake.db, ""),
+        /Lottery ID is required/
+    );
+
+    assert.equal(fake.notifications.size, 0);
+});
