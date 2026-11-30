@@ -1,3 +1,6 @@
+// User story: US 03.07.01 (#57) - As an admin, I want to remove campsite owners that violate app policy.
+// The app side is covered by RemoveCampsiteOwnersTest.kt.
+// Run with: node --test ownerPrivileges.test.js
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {

@@ -1,4 +1,10 @@
-
+// User story: US 02.05.01 (#40) - As a campsite owner, I want the system to automatically draw
+// winners after the registration period ends.
+// This file also checks the server side of:
+//   US 01.03.01 (#9) / US 01.03.02 (#10) - winners and non-selected entrants get result alerts.
+//   US 01.10.01 (#23) - entrants who opted out get no alert, but their result is still saved.
+//   US 02.04.05 (#37) - the draw selects the configured number of winners, or everyone if fewer.
+// Run with: node --test lotteryDraw.test.js
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
