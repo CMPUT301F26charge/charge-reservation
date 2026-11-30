@@ -2,10 +2,11 @@ package com.charge.reservation.qr
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -17,7 +18,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.charge.reservation.R
 import com.charge.reservation.model.Campsite
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
@@ -75,23 +78,25 @@ internal fun CampsiteQrButton(campsite: Campsite) {
 }
 
 /**
- * Opens the camera scanner from campsite browsing and validates its result.
- * @param onCampsiteIdScanned receives the ID from a valid app QR code.
- * Cancelled scans leave the entrant on the browsing screen.
+ * Opens the QR scanner from the Explore header and checks the scanned code.
+ * @param onScanError reports a scanner error or clears it with null when scanning starts.
+ * @param onCampsiteIdScanned receives the campsite ID from a valid app QR code.
  */
 @Composable
-internal fun ScanCampsiteQrButton(onCampsiteIdScanned: (String) -> Unit) {
-    var errorMessage by rememberSaveable { mutableStateOf("") }
+internal fun ScanCampsiteQrButton(
+    onScanError: (String?) -> Unit,
+    onCampsiteIdScanned: (String) -> Unit
+) {
     val scanner = rememberLauncherForActivityResult(ScanContract()) { result ->
         val contents = result.contents
         when {
             result.originalIntent?.getBooleanExtra(Intents.Scan.MISSING_CAMERA_PERMISSION, false) == true -> {
-                errorMessage = "Allow camera access to scan a campsite QR code."
+                onScanError("Allow camera access to scan a campsite QR code.")
             }
             contents != null -> {
                 val campsiteId = CampsiteQrCode.decode(contents)
                 if (campsiteId == null) {
-                    errorMessage = "That QR code is not a Charge Reservation campsite code."
+                    onScanError("That QR code is not a Charge Reservation campsite code.")
                 } else {
                     onCampsiteIdScanned(campsiteId)
                 }
@@ -99,9 +104,9 @@ internal fun ScanCampsiteQrButton(onCampsiteIdScanned: (String) -> Unit) {
         }
     }
 
-    TextButton(
+    IconButton(
         onClick = {
-            errorMessage = ""
+            onScanError(null)
             scanner.launch(
                 ScanOptions()
                     .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
@@ -111,14 +116,10 @@ internal fun ScanCampsiteQrButton(onCampsiteIdScanned: (String) -> Unit) {
             )
         }
     ) {
-        Text("Scan campsite QR code")
-    }
-
-    if (errorMessage.isNotEmpty()) {
-        Text(
-            text = errorMessage,
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.fillMaxWidth()
+        Icon(
+            painter = painterResource(R.drawable.ic_qr_code_scanner),
+            contentDescription = "Scan campsite QR code",
+            tint = MaterialTheme.colorScheme.primary
         )
     }
 }

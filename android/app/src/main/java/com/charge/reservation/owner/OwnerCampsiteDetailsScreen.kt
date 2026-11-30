@@ -1,55 +1,67 @@
-﻿package com.charge.reservation.owner
+// Displays a campsite's details and management actions for its owner.
+package com.charge.reservation.owner
 
-import androidx.compose.foundation.layout.height
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
 import androidx.compose.material3.MaterialTheme
-import com.charge.reservation.model.Lottery
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
-import com.charge.reservation.model.Campsite
 import com.charge.reservation.model.AvailabilityDay
-
+import com.charge.reservation.model.Campsite
+import com.charge.reservation.model.Lottery
 import com.charge.reservation.qr.CampsiteQrButton
+import com.charge.reservation.ui.CampsitePhoto
+import com.charge.reservation.ui.rememberDefaultCampsitePhotoUrl
 
 /**
- * Displays saved campsite details, availability and lottery configuration.
- * Registration status uses the device clock and refreshes
- * once per second while the screen is composed.
+ * Displays the campsite photo, details, availability and lottery settings.
+ * The photo uses the shared Firebase placeholder if the promotional image is unavailable.
+ * Availability and lottery loads report their status in their own sections.
+ * Registration status refreshes once per second using the device clock.
  *
- * @param onEditCampsiteClick opens the editor for this campsite.
+ * @param campsite the saved campsite to display, or null when it cannot be found.
+ * @param availabilityDays nightly capacity and bookings for this campsite.
+ * @param isLoadingAvailability whether nightly availability is loading.
+ * @param availabilityError availability error to display, or empty after a successful load.
  * @param lotteries saved lotteries associated with this campsite.
  * @param isLoadingLotteries whether a lottery request is pending.
  * @param lotteriesError load failure message, or empty when no error exists.
- * @param onRetryLotteries requests another attempt after a failed load.
+ * @param onRetryLotteries retries loading the saved lotteries.
+ * @param onRetryAvailability retries loading nightly availability.
+ * @param onViewBookedDatesClick opens this campsite's booked dates.
+ * @param onViewEntrantsClick opens the entrant list for the selected lottery ID.
+ * @param onEditCampsiteClick opens the editor for this campsite.
+ * @param onCreateLotteryClick opens the form for a new lottery.
  * @param onEditLotteryClick opens the editor for the selected undrawn lottery ID.
  * @param onShareLotteryClick opens an invitation screen for a creator's lottery.
  * @param onJoinSharedLotteryClick opens the code form for this campsite.
+ * @param onMessageReservationClick opens messaging for this campsite's reservations.
  */
 @Composable
 fun OwnerCampsiteDetailsScreen(
@@ -90,8 +102,8 @@ fun OwnerCampsiteDetailsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = "Campsite Details",
-            fontSize = 28.sp
+            text = "Campsite details",
+            style = MaterialTheme.typography.titleLarge
         )
 
         if (campsite == null) {
@@ -99,45 +111,35 @@ fun OwnerCampsiteDetailsScreen(
             return@Column
         }
 
-        Text(
-            text = campsite.name,
-            fontSize = 24.sp
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            CampsitePhoto(
+                campsite = campsite,
+                defaultPhotoUrl = rememberDefaultCampsitePhotoUrl(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .clip(MaterialTheme.shapes.large)
+            )
 
-        Button(onClick = onEditCampsiteClick) {
-            Text("Edit campsite")
-        }
+            Text(
+                text = campsite.name,
+                style = MaterialTheme.typography.headlineSmall
+            )
 
-        CampsiteQrButton(campsite)
-
-        Button(onClick = onMessageReservationClick) {
-            Text("Message reservation holder")
-        }
-
-        Button(onClick = onViewBookedDatesClick) {
-            Text("View booked dates")
-        }
-
-        if (isLoadingAvailability) {
-            Text("Loading campsite details...")
-            return@Column
-        }
-
-        if (availabilityError.isNotEmpty()) {
-            Text("Can not load campsite details. Please try again.")
-
-            Button(onClick = onRetryAvailability) {
-                Text("Retry")
+            if (campsite.location.isNotBlank()) {
+                Text(
+                    text = campsite.location,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-
-            return@Column
         }
 
-        Button(onClick = onCreateLotteryClick) {
-            Text("Create lottery")
-        }
-        Button(onClick = onJoinSharedLotteryClick) {
-            Text("Join shared lottery")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onEditCampsiteClick) {
+                Text("Edit campsite")
+            }
+            CampsiteQrButton(campsite)
         }
 
         Card(modifier = Modifier.fillMaxWidth()) {
@@ -145,7 +147,7 @@ fun OwnerCampsiteDetailsScreen(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Location: ${campsite.location}")
+                Text("Overview", style = MaterialTheme.typography.titleMedium)
                 Text("Description: ${campsite.description}")
 
                 Text(
@@ -198,12 +200,30 @@ fun OwnerCampsiteDetailsScreen(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Nightly availability")
+                Text("Bookings", style = MaterialTheme.typography.titleMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onViewBookedDatesClick) {
+                        Text("View booked dates")
+                    }
+                    TextButton(onClick = onMessageReservationClick) {
+                        Text("Message reservation holder")
+                    }
+                }
 
-                if (availabilityDays.isEmpty()) {
-                    Text("No availability specified.")
-                } else {
-                    availabilityDays.forEach { day ->
+                Text("Nightly availability", style = MaterialTheme.typography.titleSmall)
+                when {
+                    isLoadingAvailability -> Text("Loading availability...")
+
+                    availabilityError.isNotEmpty() -> {
+                        Text(availabilityError, color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = onRetryAvailability) {
+                            Text("Retry availability")
+                        }
+                    }
+
+                    availabilityDays.isEmpty() -> Text("No availability specified.")
+
+                    else -> availabilityDays.forEach { day ->
                         val capacity = day.guestCapacity ?: 0
                         val remaining = capacity - day.bookedGuests
 
@@ -216,34 +236,17 @@ fun OwnerCampsiteDetailsScreen(
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text("Promotional Image")
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                //display the first promotional image if available.
-                val imageUrl = campsite.promoImageUrls.firstOrNull()
-
-                if (imageUrl.isNullOrBlank()) {
-                    Text("No promotional image available")
-                } else {
-                    AsyncImage(
-                        model = imageUrl,
-                        contentDescription = "Image of ${campsite.name}",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(200.dp),
-                        contentScale = ContentScale.Crop
-                    )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Saved lotteries", style = MaterialTheme.typography.titleMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onCreateLotteryClick) {
+                    Text("Create lottery")
+                }
+                OutlinedButton(onClick = onJoinSharedLotteryClick) {
+                    Text("Join shared lottery")
                 }
             }
         }
-
-        Text(
-            text = "Saved lotteries",
-            fontSize = 20.sp
-        )
 
         when {
             isLoadingLotteries -> {
