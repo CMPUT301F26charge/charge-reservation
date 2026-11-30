@@ -1,3 +1,4 @@
+// Loads lottery invitations and writes confirmed reservations.
 package com.charge.reservation.booking
 
 import android.util.Log
@@ -191,7 +192,7 @@ class InvitationBookingRepository(
      *  1. re-checks the invitation is still INVITED and before the deadline,
      *  2. re-reads every night and confirms there is still room,
      *  3. increments `bookedGuests` on every night,
-     *  4. creates the Reservation (CONFIRMED),
+     *  4. creates the confirmed reservation with the entrant's current display name,
      *  5. marks the participation USED and links the reservation.
      *
      * If anything fails (e.g. someone else took the last spot), nothing is written.
@@ -281,6 +282,10 @@ class InvitationBookingRepository(
                 throw BookingException("This campsite allows up to $maxOccupancy guests.")
             }
 
+            val entrantProfile = tx.get(db.collection("users").document(uid))
+            val entrantDisplayName = (entrantProfile.get("name") as? String)
+                ?.takeUnless { it.isBlank() }
+
             val nightSnaps = nightRefs.map { tx.get(it) }
             nightSnaps.forEachIndexed { index, snap ->
                 val requestedDate = sorted[index].date
@@ -315,6 +320,7 @@ class InvitationBookingRepository(
                     "campsiteId" to campsite.id,
                     "lotteryId" to details.lottery.id,
                     "entrantId" to uid,
+                    "entrantDisplayName" to entrantDisplayName,
                     "createdAt" to bookingTimestamp,
                     "checkInDate" to checkIn.toString(),   // ISO yyyy-MM-dd
                     "checkOutDate" to checkOut.toString(),

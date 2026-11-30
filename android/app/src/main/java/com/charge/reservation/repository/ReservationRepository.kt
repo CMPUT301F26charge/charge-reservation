@@ -1,4 +1,4 @@
-
+// Loads saved reservations and handles cancellation or rejection.
 package com.charge.reservation.repository
 
 import java.time.Instant
@@ -276,6 +276,7 @@ class ReservationRepository {
                             campsiteId = document.getString("campsiteId") ?: "",
                             lotteryId = document.getString("lotteryId") ?: "",
                             entrantId = document.getString("entrantId") ?: "",
+                            entrantDisplayName = document.get("entrantDisplayName") as? String,
                             checkInDate = ReservationValueParser.parseDate(
                                 document.get("checkInDate")
                             ),
