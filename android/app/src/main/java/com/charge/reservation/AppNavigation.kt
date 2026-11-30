@@ -907,7 +907,6 @@ fun AppNavigation(
                         onReviewModerationClick = {
                             navController.navigate("adminReviewModeration")
                         },
-                        },
                         onMessageLogsClick = {
                             navController.navigate("adminMessageLogs")
                         }
@@ -930,10 +929,6 @@ fun AppNavigation(
             composable("adminReviewModeration") {
                 if (profile.isAdmin && !profile.removed) {
                     ReviewModerationScreen()
-                } else {
-                    Text("Only administrators can view this page.")
-                }
-            }
                 } else {
                     Text("Only administrators can view this page.")
                 }
