@@ -47,4 +47,19 @@ object ReservationCancellation {
 
         return nights
     }
+
+    /**
+     * Calculates the remaining booked guests after cancellation.
+     * Rejects inconsistent availability records.
+     */
+    fun restoredBookedGuests(
+        booked: Long,
+        capacity: Long,
+        guestCount: Int
+    ): Long {
+        require(guestCount > 0)
+        require(booked >= guestCount)
+        require(booked <= capacity)
+        return booked - guestCount
+    }
 }

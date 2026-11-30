@@ -18,6 +18,7 @@ fun AdminMenuScreen(
     onImagesClick: () -> Unit,
     onNotificationLogsClick: () -> Unit,
     onMessageLogsClick: () -> Unit,
+    onOwnerPrivilegesClick: () -> Unit = {},
     onReviewModerationClick: () -> Unit = {},
 ) {
     Column(
@@ -60,10 +61,19 @@ fun AdminMenuScreen(
         }
 
         OutlinedButton(
+        OutlinedButton(
+            onClick = onOwnerPrivilegesClick,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Manage owner privileges")
+        }
+
+        OutlinedButton(
             onClick = onReviewModerationClick,
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("Manage ratings and reviews")
+        }
         }
     }
 }
