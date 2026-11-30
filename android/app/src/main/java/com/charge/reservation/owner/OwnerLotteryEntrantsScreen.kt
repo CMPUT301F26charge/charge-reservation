@@ -1,18 +1,19 @@
+// Shows entrant names and participation statuses for an owner's lottery.
 package com.charge.reservation.owner
 
 import android.util.Log
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,14 +27,22 @@ import com.charge.reservation.LotteryActionException
 import com.charge.reservation.LotteryParticipationRepository
 import com.charge.reservation.model.LotteryParticipation
 import com.charge.reservation.model.ParticipationStatus
+import com.charge.reservation.ui.CampsiteDetailSection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
 
+/**
+ * Displays the owner's entrant list and offers a retry if loading fails.
+ * @param lotteryId identifies the lottery whose entries are shown.
+ * @param ownerId identifies the owner requesting the list.
+ */
 @Composable
 fun OwnerLotteryEntrantsScreen(
     lotteryId: String,
     ownerId: String
 ) {
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
     val repository = remember { LotteryParticipationRepository() }
     var entrants by remember(lotteryId, ownerId) {
         mutableStateOf<List<LotteryParticipation>?>(null)
@@ -66,15 +75,18 @@ fun OwnerLotteryEntrantsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .background(colors.surfaceColorAtElevation(2.dp))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("Lottery entrants", style = MaterialTheme.typography.headlineSmall)
-        Text("LOT-${lotteryId.take(6).uppercase()}")
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Lottery entrants", style = typography.titleLarge, color = colors.onSurface)
+            Text("LOT-${lotteryId.take(6).uppercase()}", color = colors.onSurfaceVariant)
+        }
 
         when {
             currentError != null -> {
-                Text(currentError, color = MaterialTheme.colorScheme.error)
+                Text(currentError, color = colors.error)
                 Button(onClick = { retryCount++ }) {
                     Text("Retry")
                 }
@@ -86,9 +98,12 @@ fun OwnerLotteryEntrantsScreen(
                 Text("Entrants: ${currentEntrants.size}")
 
                 if (currentEntrants.isEmpty()) {
-                    Text("No entrants in this lottery.")
+                    Text("No entrants in this lottery.", color = colors.onSurfaceVariant)
                 } else {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                         items(currentEntrants, key = { it.entrantId }) { entrant ->
                             val name = entrant.entrantDisplayName
                                 ?.trim()
@@ -106,14 +121,8 @@ fun OwnerLotteryEntrantsScreen(
                                 ParticipationStatus.CANCELLED -> "Cancelled"
                             }
 
-                            Card(modifier = Modifier.fillMaxWidth()) {
-                                Column(
-                                    modifier = Modifier.padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Text(name, style = MaterialTheme.typography.titleMedium)
-                                    Text(status)
-                                }
+                            CampsiteDetailSection(name) {
+                                Text(status)
                             }
                         }
                     }

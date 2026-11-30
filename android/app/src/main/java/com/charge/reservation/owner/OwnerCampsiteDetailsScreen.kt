@@ -1,22 +1,25 @@
 // Displays a campsite's details and management actions for its owner.
 package com.charge.reservation.owner
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
@@ -36,11 +40,12 @@ import com.charge.reservation.model.AvailabilityDay
 import com.charge.reservation.model.Campsite
 import com.charge.reservation.model.Lottery
 import com.charge.reservation.qr.CampsiteQrButton
+import com.charge.reservation.ui.CampsiteDetailSection
 import com.charge.reservation.ui.CampsitePhoto
 import com.charge.reservation.ui.rememberDefaultCampsitePhotoUrl
 
 /**
- * Displays the campsite photo, details, availability and lottery settings.
+ * Displays the campsite details in the shared section style, with owner booking and lottery controls.
  * The photo uses the shared Firebase placeholder if the promotional image is unavailable.
  * Availability and lottery loads report their status in their own sections.
  * Registration status refreshes once per second using the device clock.
@@ -83,6 +88,9 @@ fun OwnerCampsiteDetailsScreen(
     onJoinSharedLotteryClick: () -> Unit,
     onMessageReservationClick: () -> Unit = {}
 ) {
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+
     var now by remember(campsite?.id) {
         mutableStateOf(Instant.now())
     }
@@ -96,22 +104,20 @@ fun OwnerCampsiteDetailsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding() //keep content below status bar
+            .background(colors.surfaceColorAtElevation(2.dp))
+            .statusBarsPadding()
+            .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-        Text(
-            text = "Campsite details",
-            style = MaterialTheme.typography.titleLarge
-        )
-
         if (campsite == null) {
-            Text("Campsite not found.")
+            Text("Campsite not found.", style = typography.titleLarge, color = colors.onSurface)
             return@Column
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Campsite details", style = typography.titleLarge, color = colors.onSurface)
             CampsitePhoto(
                 campsite = campsite,
                 defaultPhotoUrl = rememberDefaultCampsitePhotoUrl(),
@@ -121,123 +127,96 @@ fun OwnerCampsiteDetailsScreen(
                     .clip(MaterialTheme.shapes.large)
             )
 
+            Text(campsite.name, style = typography.headlineSmall, color = colors.onSurface)
+            if (campsite.location.isNotBlank()) {
+                Text(campsite.location, style = typography.bodyMedium, color = colors.onSurfaceVariant)
+            }
             Text(
-                text = campsite.name,
-                style = MaterialTheme.typography.headlineSmall
+                text = campsite.averageRating?.let { average ->
+                    val count = if (campsite.ratingCount > 0) " (${campsite.ratingCount})" else ""
+                    "★ ${String.format(Locale.US, "%.2f", average)}$count"
+                } ?: "No ratings yet",
+                style = typography.labelLarge,
+                color = colors.onSurfaceVariant
             )
 
-            if (campsite.location.isNotBlank()) {
-                Text(
-                    text = campsite.location,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onEditCampsiteClick) {
+                    Text("Edit campsite")
+                }
+                CampsiteQrButton(campsite)
             }
         }
 
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onEditCampsiteClick) {
-                Text("Edit campsite")
-            }
-            CampsiteQrButton(campsite)
+        CampsiteDetailSection("Overview") {
+            Text(
+                text = campsite.maxOccupancy?.let { "Up to $it guests" }
+                    ?: "Guest limit unavailable",
+                color = colors.onSurface
+            )
+            Text(campsite.description.ifBlank { "No description provided" })
+            Text("Tags: ${campsite.tags.joinToString().ifBlank { "None" }}")
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text("Overview", style = MaterialTheme.typography.titleMedium)
-                Text("Description: ${campsite.description}")
+        CampsiteDetailSection("Bookings") {
+            Text(
+                text = campsite.pricePerNight?.let { String.format(Locale.US, "$%.2f per night", it) }
+                    ?: "Price unavailable",
+                style = typography.titleSmall,
+                color = colors.onSurface
+            )
 
-                Text(
-                    "Maximum occupancy: " +
-                            (campsite.maxOccupancy?.toString()
-                                ?: "Not specified")
-                )
-
-                Text(
-                    "Price per night: " +
-                            (campsite.pricePerNight?.let {
-                                "$" + String.format("%.2f", it)
-                            } ?: "Not specified")
-                )
-
-                Text(
-                    "Average rating: " +
-                            (campsite.averageRating?.toString()
-                                ?: "No ratings yet")
-                )
-
-                Text(
-                    "Tags: " +
-                            campsite.tags.joinToString()
-                                .ifBlank { "None" }
-                )
-
-                Text("Rules: ${campsite.rules}")
-                Text(
-                    "Cancellation policy: " +
-                            campsite.cancellationPolicy
-                )
-
-                Text(
-                    "Map coordinates: " +
-                            if (
-                                campsite.latitude != null &&
-                                campsite.longitude != null
-                            ) {
-                                "${campsite.latitude}, ${campsite.longitude}"
-                            } else {
-                                "Not provided"
-                            }
-                )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onViewBookedDatesClick) {
+                    Text("View booked dates")
+                }
+                TextButton(onClick = onMessageReservationClick) {
+                    Text("Message reservation holder")
+                }
             }
-        }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text("Bookings", style = MaterialTheme.typography.titleMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onViewBookedDatesClick) {
-                        Text("View booked dates")
-                    }
-                    TextButton(onClick = onMessageReservationClick) {
-                        Text("Message reservation holder")
+            Text("Nightly availability", style = typography.titleSmall, color = colors.onSurface)
+            when {
+                isLoadingAvailability -> Text("Loading availability...")
+
+                availabilityError.isNotEmpty() -> {
+                    Text(availabilityError, color = colors.error)
+                    TextButton(onClick = onRetryAvailability) {
+                        Text("Retry availability")
                     }
                 }
 
-                Text("Nightly availability", style = MaterialTheme.typography.titleSmall)
-                when {
-                    isLoadingAvailability -> Text("Loading availability...")
+                availabilityDays.isEmpty() -> Text("No availability specified.")
 
-                    availabilityError.isNotEmpty() -> {
-                        Text(availabilityError, color = MaterialTheme.colorScheme.error)
-                        TextButton(onClick = onRetryAvailability) {
-                            Text("Retry availability")
-                        }
-                    }
+                else -> availabilityDays.forEach { day ->
+                    val capacity = day.guestCapacity ?: 0
+                    val remaining = capacity - day.bookedGuests
 
-                    availabilityDays.isEmpty() -> Text("No availability specified.")
-
-                    else -> availabilityDays.forEach { day ->
-                        val capacity = day.guestCapacity ?: 0
-                        val remaining = capacity - day.bookedGuests
-
-                        Text("Night of ${day.date}")
-                        Text("Total guest spaces: $capacity")
-                        Text("Booked guests: ${day.bookedGuests}")
-                        Text("Remaining spaces: $remaining")
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(day.date?.toString() ?: "Date unavailable", color = colors.onSurface)
+                        Text("$capacity total · ${day.bookedGuests} booked · $remaining remaining")
                     }
                 }
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Saved lotteries", style = MaterialTheme.typography.titleMedium)
+        CampsiteDetailSection("Location") {
+            Text(campsite.location.ifBlank { "Location unavailable" })
+            Text(
+                if (campsite.latitude != null && campsite.longitude != null) {
+                    "Map coordinates: ${campsite.latitude}, ${campsite.longitude}"
+                } else {
+                    "Map coordinates unavailable"
+                }
+            )
+        }
+
+        CampsiteDetailSection("Rules & cancellation") {
+            Text(campsite.rules.ifBlank { "No rules provided" })
+            Text(campsite.cancellationPolicy.ifBlank { "No cancellation policy provided" })
+        }
+
+        CampsiteDetailSection("Saved lotteries") {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onCreateLotteryClick) {
                     Text("Create lottery")
@@ -246,47 +225,49 @@ fun OwnerCampsiteDetailsScreen(
                     Text("Join shared lottery")
                 }
             }
-        }
 
-        when {
-            isLoadingLotteries -> {
-                Text("Loading lotteries...")
-            }
-
-            lotteriesError.isNotEmpty() -> {
-                Text(
-                    text = lotteriesError,
-                    color = MaterialTheme.colorScheme.error
-                )
-
-                Button(onClick = onRetryLotteries) {
-                    Text("Retry")
+            when {
+                isLoadingLotteries -> {
+                    Text("Loading lotteries...")
                 }
-            }
 
-            lotteries.isEmpty() -> {
-                Text("No lotteries published for this campsite.")
-            }
+                lotteriesError.isNotEmpty() -> {
+                    Text(
+                        text = lotteriesError,
+                        color = colors.error
+                    )
 
-            else -> {
-
-                lotteries.forEach { lottery ->
-                    val opens = lottery.registrationStartAt
-                    val closes = lottery.registrationEndAt
-
-                    val registrationStatus = when {
-                        opens == null || closes == null -> "Unavailable"
-                        now.isBefore(opens) -> "Not open yet"
-                        now.isBefore(closes) -> "Open"
-                        else -> "Closed"
+                    Button(onClick = onRetryLotteries) {
+                        Text("Retry")
                     }
+                }
 
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text("Registration: $registrationStatus")
+                lotteries.isEmpty() -> {
+                    Text("No lotteries published for this campsite.")
+                }
+
+                else -> {
+                    lotteries.forEachIndexed { index, lottery ->
+                        if (index > 0) {
+                            HorizontalDivider()
+                        }
+
+                        val opens = lottery.registrationStartAt
+                        val closes = lottery.registrationEndAt
+
+                        val registrationStatus = when {
+                            opens == null || closes == null -> "Unavailable"
+                            now.isBefore(opens) -> "Not open yet"
+                            now.isBefore(closes) -> "Open"
+                            else -> "Closed"
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "Registration: $registrationStatus",
+                                style = typography.titleSmall,
+                                color = colors.onSurface
+                            )
 
                             Text(
                                 "Registration opens: " +
@@ -340,7 +321,6 @@ fun OwnerCampsiteDetailsScreen(
             }
         }
     }
-
 }
 
 /**

@@ -1,13 +1,18 @@
+// Lists shared lotteries and provides the invitation and contribution forms.
 package com.charge.reservation.owner
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -15,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -27,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.charge.reservation.model.Campsite
 import com.charge.reservation.model.Lottery
 import com.charge.reservation.repository.LotteryRepository
+import com.charge.reservation.ui.CampsiteDetailSection
 
 /**
  * Lists an owner's created and shared lotteries with links to their own campsites.
@@ -106,41 +113,50 @@ fun ShareLotteryInvitationScreen(lotteryId: String, repository: LotteryRepositor
     var busy by remember(lotteryId) { mutableStateOf(false) }
     var error by remember(lotteryId) { mutableStateOf("") }
 
+    val colors = MaterialTheme.colorScheme
+
     Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.surfaceColorAtElevation(2.dp))
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("Invite another owner", style = MaterialTheme.typography.headlineSmall)
-        Text("Share the code with one owner. They can use it to add one active campsite.")
-        if (code.isNotEmpty()) {
-            SelectionContainer { Text(code, style = MaterialTheme.typography.titleLarge) }
-        }
-        if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
-        Button(
-            enabled = !busy,
-            onClick = {
-                busy = true
-                error = ""
-                repository.createSharedLotteryInvitation(
-                    lotteryId,
-                    onSuccess = {
-                        code = it
-                        busy = false
-                    },
-                    onFailure = {
-                        error = it.message ?: "Could not generate an invitation."
-                        busy = false
+        Text("Invite another owner", style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
+
+        CampsiteDetailSection("Invitation code") {
+            Text("Share the code with one owner. They can use it to add one active campsite.")
+            if (code.isNotEmpty()) {
+                SelectionContainer { Text(code, style = MaterialTheme.typography.titleLarge) }
+            }
+            if (error.isNotBlank()) Text(error, color = colors.error)
+            Button(
+                enabled = !busy,
+                onClick = {
+                    busy = true
+                    error = ""
+                    repository.createSharedLotteryInvitation(
+                        lotteryId,
+                        onSuccess = {
+                            code = it
+                            busy = false
+                        },
+                        onFailure = {
+                            error = it.message ?: "Could not generate an invitation."
+                            busy = false
+                        }
+                    )
+                }
+            ) {
+                Text(
+                    when {
+                        busy -> "Generating..."
+                        code.isNotEmpty() -> "Generate another code"
+                        else -> "Generate code"
                     }
                 )
             }
-        ) {
-            Text(
-                when {
-                    busy -> "Generating..."
-                    code.isNotEmpty() -> "Generate another code"
-                    else -> "Generate code"
-                }
-            )
         }
     }
 }
@@ -162,41 +178,51 @@ fun JoinSharedLotteryScreen(
     var busy by remember(campsite.id) { mutableStateOf(false) }
     var error by remember(campsite.id) { mutableStateOf("") }
 
+    val colors = MaterialTheme.colorScheme
+
     Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.surfaceColorAtElevation(2.dp))
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("Join shared lottery", style = MaterialTheme.typography.headlineSmall)
-        Text("Campsite to add: ${campsite.name}")
-        OutlinedTextField(
-            value = code,
-            onValueChange = { code = it },
-            label = { Text("Invitation code") },
-            enabled = !busy,
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
-        Button(
-            enabled = code.isNotBlank() && !busy,
-            onClick = {
-                busy = true
-                error = ""
-                repository.acceptSharedLotteryInvitation(
-                    code.trim(),
-                    campsite.id,
-                    onSuccess = {
-                        busy = false
-                        onJoined()
-                    },
-                    onFailure = {
-                        error = it.message ?: "Could not join the shared lottery."
-                        busy = false
-                    }
-                )
+        Text("Join shared lottery", style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
+
+        CampsiteDetailSection("Campsite contribution") {
+            Text("Campsite to add: ${campsite.name}")
+            OutlinedTextField(
+                value = code,
+                onValueChange = { code = it },
+                label = { Text("Invitation code") },
+                enabled = !busy,
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (error.isNotBlank()) Text(error, color = colors.error)
+            Button(
+                enabled = code.isNotBlank() && !busy,
+                onClick = {
+                    busy = true
+                    error = ""
+                    repository.acceptSharedLotteryInvitation(
+                        code.trim(),
+                        campsite.id,
+                        onSuccess = {
+                            busy = false
+                            onJoined()
+                        },
+                        onFailure = {
+                            error = it.message ?: "Could not join the shared lottery."
+                            busy = false
+                        }
+                    )
+                }
+            ) {
+                Text(if (busy) "Joining..." else "Add campsite")
             }
-        ) {
-            Text(if (busy) "Joining..." else "Add campsite")
         }
     }
 }

@@ -1,3 +1,4 @@
+// Shows the Explore campsite details and defines the sections shared with the owner screen.
 package com.charge.reservation.ui
 
 import android.net.Uri
@@ -291,8 +292,14 @@ fun CampsiteDetailsScreen(
     }
 }
 
+/**
+ * Displays a titled, outlined detail card used by the Explore and owner screens.
+ * @param title the visible section heading.
+ * @param modifier applied to the card, such as when the Location section is clickable.
+ * @param content the section's text and controls, arranged vertically.
+ */
 @Composable
-private fun CampsiteDetailSection(
+internal fun CampsiteDetailSection(
     title: String,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit

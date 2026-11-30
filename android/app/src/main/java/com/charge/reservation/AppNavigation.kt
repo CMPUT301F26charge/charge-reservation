@@ -104,6 +104,7 @@ fun AppNavigation(
         "joinSharedLottery/{campsiteId}",
         "ownerLotteryEntrants/{lotteryId}",
         "ownerBookedDates/{campsiteId}",
+        "reservationMessaging/{campsiteId}",
         "createCampsite",
         "editCampsite/{campsiteId}",
         LOTTERY_FORM_ROUTE,

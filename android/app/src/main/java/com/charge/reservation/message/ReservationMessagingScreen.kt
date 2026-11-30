@@ -1,5 +1,8 @@
+// Lets owners message reservation holders and displays received messages.
 package com.charge.reservation.message
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -7,18 +10,30 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.charge.reservation.ui.CampsiteDetailSection
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.functions.FirebaseFunctions
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 
+/**
+ * Identifies a reservation that can still receive a message.
+ * @property id the reservation ID sent to the message endpoint.
+ * @property entrantId the recipient identifier displayed in the picker.
+ * @property dates the stay date range displayed beside the recipient.
+ */
 private data class ReservationRecipient(
     val id: String,
     val entrantId: String,
     val dates: String
 )
 
+/**
+ * Lets the owner select an active reservation and send its holder a message.
+ * The form reports loading and send errors and keeps the draft after a failed send.
+ * @param campsiteId identifies the campsite whose reservations can be selected.
+ */
 @Composable
 fun ReservationMessagingScreen(campsiteId: String) {
     val db = remember { FirebaseFirestore.getInstance() }
@@ -125,69 +140,84 @@ fun ReservationMessagingScreen(campsiteId: String) {
         }
     }
 
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+
     Column(
-        Modifier.fillMaxSize().padding(16.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.surfaceColorAtElevation(2.dp))
+            .imePadding()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Message a reservation holder",
-            style = MaterialTheme.typography.headlineSmall)
+        Text("Message a reservation holder", style = typography.titleLarge, color = colors.onSurface)
 
-        Text(feedback)
-
-        if (loading) {
-            CircularProgressIndicator()
-        } else if (recipients.isEmpty()) {
-            Text("No active reservations.")
+        if (feedback.isNotBlank()) {
+            Text(feedback, color = colors.onSurfaceVariant)
         }
 
-        LazyColumn(Modifier.weight(1f)) {
+        when {
+            loading -> CircularProgressIndicator()
+            recipients.isEmpty() -> Text("No active reservations.", color = colors.onSurfaceVariant)
+            else -> Text("Select a reservation", style = typography.titleMedium)
+        }
+
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             items(recipients, key = { it.id }) { recipient ->
-                OutlinedButton(
-                    enabled = !sending,
-                    onClick = {
+                CampsiteDetailSection(
+                    title = recipient.dates,
+                    modifier = Modifier.clickable(enabled = !sending, onClickLabel = "Select reservation") {
                         selected = recipient
                         content = ""
                     }
                 ) {
-                    Text("${recipient.entrantId}\n${recipient.dates}")
+                    Text("Reservation holder: ${recipient.entrantId}")
                 }
             }
         }
 
         selected?.let { recipient ->
-            Text("Recipient: ${recipient.entrantId}")
+            CampsiteDetailSection("Write message") {
+                Text("Recipient: ${recipient.entrantId}")
 
-            OutlinedTextField(
-                value = content,
-                onValueChange = { content = it },
-                label = { Text("Message") },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !sending
-            )
+                OutlinedTextField(
+                    value = content,
+                    onValueChange = { content = it },
+                    label = { Text("Message") },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !sending,
+                    minLines = 2,
+                    maxLines = 4
+                )
 
-            Button(
-                enabled = content.isNotBlank() && !sending,
-                onClick = {
-                    sending = true
-                    FirebaseFunctions.getInstance()
-                        .getHttpsCallable("sendReservationMessage")
-                        .call(mapOf(
-                            "reservationId" to recipient.id,
-                            "content" to content.trim()
-                        ))
-                        .addOnSuccessListener {
-                            sending = false
-                            content = ""
-                            selected = null
-                            feedback = "Message sent."
-                        }
-                        .addOnFailureListener {
-                            sending = false
-                            feedback = it.localizedMessage ?: "Message failed."
-                        }
+                Button(
+                    enabled = content.isNotBlank() && !sending,
+                    onClick = {
+                        sending = true
+                        FirebaseFunctions.getInstance()
+                            .getHttpsCallable("sendReservationMessage")
+                            .call(mapOf(
+                                "reservationId" to recipient.id,
+                                "content" to content.trim()
+                            ))
+                            .addOnSuccessListener {
+                                sending = false
+                                content = ""
+                                selected = null
+                                feedback = "Message sent."
+                            }
+                            .addOnFailureListener {
+                                sending = false
+                                feedback = it.localizedMessage ?: "Message failed."
+                            }
+                    }
+                ) {
+                    Text(if (sending) "Sending..." else "Send message")
                 }
-            ) {
-                Text("Send message")
             }
         }
     }
