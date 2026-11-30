@@ -1,4 +1,4 @@
-package com.charge.reservation.booking
+﻿package com.charge.reservation.booking
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -95,7 +95,7 @@ fun InvitationBookingScreen(
         onGuestCountChange = viewModel::setGuestCount,
         onNightTapped = viewModel::onNightTapped,
         onClearSelection = viewModel::clearSelection,
-        onBook = viewModel::book,
+        onBook = { viewModel.book(rulesAcknowledged = true) },
         onMessageShown = viewModel::messageShown
     )
 }
@@ -290,7 +290,7 @@ private fun BookingForm(
                         onClick = { onGuestCountChange(state.guestCount - 1) },
                         enabled = state.guestCount > 1,
                         modifier = Modifier.semantics { contentDescription = "Fewer guests" }
-                    ) { Text("−") }
+                    ) { Text("âˆ’") }
                     Text(
                         "${state.guestCount}",
                         style = MaterialTheme.typography.titleMedium,
@@ -352,7 +352,7 @@ private fun CampsiteSummary(campsite: com.charge.reservation.model.Campsite) {
     )
     if (facts.isNotEmpty()) {
         Text(
-            facts.joinToString(" · "),
+            facts.joinToString(" Â· "),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp)
