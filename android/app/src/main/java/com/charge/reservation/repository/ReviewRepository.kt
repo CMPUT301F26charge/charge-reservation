@@ -1,6 +1,8 @@
+// Reads campsite reviews and saves each new review with verified stay evidence.
 package com.charge.reservation.repository
 
 import java.time.LocalDate
+import java.time.ZoneOffset
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
@@ -41,7 +43,15 @@ fun hasCompletedStay(
     campsiteId: String,
     entrantId: String,
     today: LocalDate
-): Boolean = reservations.any { reservation ->
+): Boolean = completedStay(reservations, campsiteId, entrantId, today) != null
+
+/** Finds the confirmed reservation that qualifies the entrant to review this campsite. */
+private fun completedStay(
+    reservations: List<Reservation>,
+    campsiteId: String,
+    entrantId: String,
+    today: LocalDate
+): Reservation? = reservations.firstOrNull { reservation ->
     reservation.campsiteId == campsiteId &&
             reservation.entrantId == entrantId &&
             reservation.status == ReservationStatus.CONFIRMED &&
@@ -60,8 +70,8 @@ fun Throwable.reviewMessage(fallback: String): String =
  * Reads and posts campsite reviews.
  *
  * Each review is stored in "ratings/<campsiteId>_<raterId>". Posting a review
- * also updates the campsite's ratingCount, ratingTotal, and averageRating
- * in the same transaction.
+ * also stores a private completed-stay reference and updates the campsite's
+ * ratingCount, ratingTotal, and averageRating in the same transaction.
  */
 class ReviewRepository {
     private val firestore = FirebaseFirestore.getInstance()
@@ -106,15 +116,28 @@ class ReviewRepository {
     /**
      * Checks whether the user may post a review for the campsite.
      *
-     * @param today the date used to decide whether a stay has finished.
+     * @param today the UTC date used to decide whether a stay has finished.
      * @param onSuccess receives the eligibility result.
      * @param onFailure receives validation or Firestore errors.
      */
     fun getReviewEligibility(
         campsiteId: String,
         userId: String,
-        today: LocalDate = LocalDate.now(),
+        today: LocalDate = LocalDate.now(ZoneOffset.UTC),
         onSuccess: (ReviewEligibility) -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        checkReviewEligibility(campsiteId, userId, today, { result, _ -> onSuccess(result) }, onFailure)
+    }
+
+    /**
+     * Returns the eligibility result and a reservation ID only when the entrant may review.
+     */
+    private fun checkReviewEligibility(
+        campsiteId: String,
+        userId: String,
+        today: LocalDate,
+        onSuccess: (ReviewEligibility, String?) -> Unit,
         onFailure: (Exception) -> Unit
     ) {
         if (campsiteId.isBlank() || userId.isBlank()) {
@@ -135,7 +158,7 @@ class ReviewRepository {
 
         Tasks.whenAll(campsiteTask, reviewTask, reservationsTask)
             .addOnSuccessListener {
-                val eligibility = try {
+                val (eligibility, completedStayId) = try {
                     val reservations = reservationsTask.result.documents.mapNotNull { document ->
                         val status = document.getString("status")?.let { value ->
                             ReservationStatus.values().firstOrNull { it.name == value }
@@ -152,23 +175,22 @@ class ReviewRepository {
                         )
                     }
 
-                    when {
-                        reviewTask.result.exists() -> ReviewEligibility.ALREADY_REVIEWED
+                    val stayId = completedStay(reservations, campsiteId, userId, today)?.id
 
+                    val result = when {
+                        reviewTask.result.exists() -> ReviewEligibility.ALREADY_REVIEWED
                         campsiteTask.result.getString("ownerId") == userId ->
                             ReviewEligibility.OWN_CAMPSITE
-
-                        !hasCompletedStay(reservations, campsiteId, userId, today) ->
-                            ReviewEligibility.NO_COMPLETED_STAY
-
+                        stayId == null -> ReviewEligibility.NO_COMPLETED_STAY
                         else -> ReviewEligibility.CAN_REVIEW
                     }
+                    result to stayId.takeIf { result == ReviewEligibility.CAN_REVIEW }
                 } catch (exception: Exception) {
                     onFailure(exception)
                     return@addOnSuccessListener
                 }
 
-                onSuccess(eligibility)
+                onSuccess(eligibility, completedStayId)
             }
             .addOnFailureListener { exception ->
                 onFailure(exception)
@@ -192,7 +214,7 @@ class ReviewRepository {
         userId: String,
         score: Int,
         text: String,
-        today: LocalDate = LocalDate.now(),
+        today: LocalDate = LocalDate.now(ZoneOffset.UTC),
         onSuccess: () -> Unit,
         onFailure: (Exception) -> Unit
     ) {
@@ -211,15 +233,17 @@ class ReviewRepository {
             return
         }
 
-        getReviewEligibility(
+        checkReviewEligibility(
             campsiteId = campsiteId,
             userId = userId,
             today = today,
-            onSuccess = { eligibility ->
-                if (eligibility == ReviewEligibility.CAN_REVIEW) {
-                    saveReview(campsiteId, userId, score, reviewText, onSuccess, onFailure)
-                } else {
+            onSuccess = { eligibility, completedStayId ->
+                if (completedStayId == null) {
                     onFailure(ReviewException(eligibility.message))
+                } else {
+                    saveReview(
+                        campsiteId, userId, score, reviewText, completedStayId, onSuccess, onFailure
+                    )
                 }
             },
             onFailure = onFailure
@@ -227,13 +251,14 @@ class ReviewRepository {
     }
 
     /**
-     * Saves the review and the campsite's new rating totals together.
+     * Saves the review, private stay reference, and new campsite rating totals together.
      */
     private fun saveReview(
         campsiteId: String,
         userId: String,
         score: Int,
         reviewText: String?,
+        reservationId: String,
         onSuccess: () -> Unit,
         onFailure: (Exception) -> Unit
     ) {
@@ -271,6 +296,10 @@ class ReviewRepository {
                 )
             )
 
+            transaction.set(
+                reviewDocument.collection("private").document("stay"),
+                mapOf("reservationId" to reservationId)
+            )
             transaction.update(
                 campsiteDocument,
                 mapOf(
