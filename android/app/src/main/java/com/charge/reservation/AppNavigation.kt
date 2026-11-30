@@ -1,9 +1,10 @@
-﻿// Connects the role-specific navigation bars and screen destinations.
+// Connects the role-specific navigation bars and screen destinations.
 package com.charge.reservation
 
 import android.util.Log
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,6 +81,9 @@ import com.charge.reservation.review.ReviewsScreen
 import com.charge.reservation.notifications.CreateNotificationScreen
 import com.charge.reservation.notifications.SentNotificationsScreen
 import com.charge.reservation.admin.AdminImagesRoute
+import com.charge.reservation.admin.AdminCampsitesRoute
+import com.charge.reservation.admin.AdminProfilesRoute
+import com.charge.reservation.admin.AdminNotificationLogsRoute
 
 private const val LOTTERY_FORM_ROUTE = "createLottery/{campsiteId}?lotteryId={lotteryId}"
 private const val BOOKINGS_ROUTE = "bookings?reservationId={reservationId}"
@@ -139,6 +143,8 @@ fun AppNavigation(
         "policies",
         "campsiteReviews/{campsiteId}",
         "createReview/{campsiteId}",
+        "createReview/{campsiteId}",
+        "adminCampsites",
         "adminOwnerPrivileges",
         "adminReviewModeration",
         "adminProfiles",
@@ -149,6 +155,16 @@ fun AppNavigation(
     val campsiteRepository = remember { CampsiteRepository() }
     val userProfileRepository = remember {
         UserProfileRepository()
+    }
+
+    LaunchedEffect(profile.id, profile.isAdmin, profile.isEntrant, profile.isOwner, profile.removed) {
+        if (profile.isAdmin && !profile.removed && (!profile.isEntrant || !profile.isOwner)) {
+            userProfileRepository.ensureAdminRoles(
+                userId = profile.id,
+                onSuccess = { onProfileUpdated(profile.copy(isEntrant = true, isOwner = true)) },
+                onFailure = { exception -> Log.e("AdminRoles", "Could not enable admin roles", exception) }
+            )
+        }
     }
     val lotteryLookupRepository = remember { LotteryLookupRepository() }
     val lotteryRepository = remember { LotteryRepository() }
@@ -912,7 +928,7 @@ fun AppNavigation(
 
             composable("adminCampsites") {
                 if (profile.isAdmin && !profile.removed) {
-                    Text("Browse campsites, not connected yet")
+                    AdminCampsitesRoute()
                 } else {
                     Text("Only administrators can view this page.")
                 }
@@ -921,6 +937,7 @@ fun AppNavigation(
             composable("admin") {
                 if (profile.isAdmin && !profile.removed) {
                     AdminMenuScreen(
+                        onCampsitesClick = { navController.navigate("adminCampsites") },
                         onProfilesClick = {
                             navController.navigate("adminProfiles")
                         },
@@ -965,7 +982,7 @@ fun AppNavigation(
 
             composable("adminProfiles") {
                 if (profile.isAdmin && !profile.removed) {
-                    Text("Browse profiles, not connected yet")
+                    AdminProfilesRoute()
                 } else {
                     Text("Only administrators can view this page.")
                 }
@@ -981,7 +998,7 @@ fun AppNavigation(
 
             composable("adminNotificationLogs") {
                 if (profile.isAdmin && !profile.removed) {
-                    Text("Notification logs, not connected yet")
+                    AdminNotificationLogsRoute()
                 } else {
                     Text("Only administrators can view this page.")
                 }

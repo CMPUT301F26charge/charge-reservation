@@ -120,6 +120,9 @@ class LotteryParticipationRepository(
             }
 
             val lottery = lotterySnap.toLottery()
+            if (lotterySnap.getBoolean("removed") == true || lottery.campsiteIds.isEmpty()) {
+                throw LotteryActionException("This lottery is no longer accepting entries.")
+            }
             val now = Instant.now()
             val start = lottery.registrationStartAt
             val end = lottery.registrationEndAt

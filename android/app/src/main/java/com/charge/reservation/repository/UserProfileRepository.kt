@@ -398,4 +398,35 @@ class UserProfileRepository {
             onFailure(exception)
         }
     }
+
+/**
+     * Ensures an administrator can also use entrant and campsite-owner features
+     * from the same Firebase profile.
+     */
+    fun ensureAdminRoles(
+        userId: String,
+        onSuccess: () -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        if (userId.isBlank()) {
+            onFailure(IllegalArgumentException("User ID cannot be blank."))
+            return
+        }
+        val profileReference = firestore.collection("users").document(userId)
+        firestore.runTransaction { transaction ->
+            val profile = transaction.get(profileReference)
+            if (!profile.exists() ||
+                profile.getBoolean("isAdmin") != true ||
+                profile.getBoolean("removed") == true
+            ) {
+                throw IllegalStateException("Administrator access required.")
+            }
+            transaction.update(
+                profileReference,
+                mapOf("isEntrant" to true, "isOwner" to true)
+            )
+            Unit
+        }.addOnSuccessListener { onSuccess() }
+            .addOnFailureListener { onFailure(it) }
+    }
 }

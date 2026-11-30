@@ -147,4 +147,6 @@ exports.sendReservationRejectionNotification = onDocumentUpdated(
     }
 );
 exports.moderateReview = require('./reviewModeration').moderateReview;
+exports.adminRemoveCampsite = require('./adminRemoval').adminRemoveCampsite;
+exports.adminRemoveProfile = require('./adminRemoval').adminRemoveProfile;
 exports.sendReservationMessage = require('./reservationMessages').sendReservationMessage;
