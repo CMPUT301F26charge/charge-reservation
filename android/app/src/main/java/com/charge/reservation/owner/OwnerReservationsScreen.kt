@@ -1,5 +1,6 @@
 ﻿package com.charge.reservation.owner
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -11,6 +12,7 @@ import com.charge.reservation.model.Campsite
 import com.charge.reservation.model.Reservation
 import com.charge.reservation.model.ReservationStatus
 import com.charge.reservation.repository.ReservationRepository
+import com.charge.reservation.reservation.ReservationDetailsScreen
 import java.time.LocalDate
 
 /**
@@ -50,8 +52,11 @@ object OwnerReservationFilter {
 }
 
 /**
- * Observes the owner's campsite reservations and allows upcoming
- * reservations to be rejected after confirmation.
+ * Lists reservations for the current owner's campsites and opens their details.
+ * The owner can reject upcoming confirmed reservations after confirmation.
+ *
+ * @param ownerId Firebase UID of the current owner.
+ * @param campsites Campsites to display after filtering by [ownerId].
  */
 @Composable
 fun OwnerReservationsScreen(
@@ -81,6 +86,9 @@ fun OwnerReservationsScreen(
     var retry by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<Reservation?>(null) }
     var submitting by remember { mutableStateOf(false) }
+    var detailsReservationId by remember(ownerId) {
+        mutableStateOf<String?>(null)
+    }
 
     DisposableEffect(ownerId, campsiteIds, retry) {
         records = emptyMap()
@@ -106,10 +114,26 @@ fun OwnerReservationsScreen(
         }
     }
 
-    val visibleReservations = OwnerReservationFilter.filter(
-        records.values.flatten(),
-        category
-    )
+    val reservations = records.values.flatten()
+    val visibleReservations = OwnerReservationFilter.filter(reservations, category)
+
+    BackHandler(enabled = detailsReservationId != null) {
+        detailsReservationId = null
+    }
+
+    val openReservationId = detailsReservationId
+    if (openReservationId != null) {
+        val reservation = reservations.find { it.id == openReservationId }
+
+        ReservationDetailsScreen(
+            reservation = reservation,
+            campsiteName = reservation?.let {
+                campsiteNames[it.campsiteId] ?: it.campsiteId
+            } ?: "Unknown campsite",
+            onBackClick = { detailsReservationId = null }
+        )
+        return
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -179,7 +203,10 @@ fun OwnerReservationsScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(visibleReservations, key = { it.id }) { reservation ->
-                        Card(modifier = Modifier.fillMaxWidth()) {
+                        Card(
+                            onClick = { detailsReservationId = reservation.id },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Column(
                                 modifier = Modifier.padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -195,6 +222,11 @@ fun OwnerReservationsScreen(
                                 Text("Check-out: ${reservation.checkOutDate}")
                                 Text("Guests: ${reservation.guestCount ?: 0}")
                                 Text("Status: ${reservation.status.name}")
+                                if (category == OwnerReservationCategory.CANCELLED) {
+                                    reservation.statusChangedAt?.let { changedAt ->
+                                        Text("Status changed on: $changedAt")
+                                    }
+                                }
 
                                 reservation.statusChangeReason?.let {
                                     Text("Reason: $it")

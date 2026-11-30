@@ -1,8 +1,9 @@
 
 const { setGlobalOptions } = require("firebase-functions");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
+const { onDocumentUpdated } = require("firebase-functions/v2/firestore");
 const { initializeApp, getApps } = require("firebase-admin/app");
-const { getFirestore } = require("firebase-admin/firestore");
+const { FieldValue, getFirestore } = require("firebase-admin/firestore");
 const logger = require("firebase-functions/logger");
 
 const { drawClosedLottery } = require("./lotteryDraw");
@@ -89,3 +90,59 @@ exports.runAutomaticLotteryDraws = onSchedule(
 );
 
 exports.removeOwnerPrivileges = require('./ownerPrivileges').removeOwnerPrivileges;
+
+/**
+ * Sends one in-app alert when an owner rejects a confirmed reservation.
+ * Reads the entrant's current preference before creating the alert.
+ */
+exports.sendReservationRejectionNotification = onDocumentUpdated(
+    {
+        document: "reservations/{reservationId}",
+        region: "us-central1",
+        retry: true
+    },
+    async (event) => {
+        if (!event.data) return;
+
+        const { before, after } = event.data;
+        if (before.get("status") !== "CONFIRMED" ||
+            after.get("status") !== "REJECTED") {
+            return;
+        }
+
+        const entrantId = before.get("entrantId");
+        if (typeof entrantId !== "string" || entrantId.length === 0) return;
+
+        const { reservationId } = event.params;
+        const db = getFirestore();
+        const profileRef = db.collection("users").doc(entrantId);
+        const notificationRef = db.collection("notifications")
+            .doc(`reservation-rejected-${reservationId}`);
+
+        await db.runTransaction(async (transaction) => {
+            // A Firestore event can be delivered more than once.
+            const existing = await transaction.get(notificationRef);
+            if (existing.exists) return;
+
+            const profile = await transaction.get(profileRef);
+            if (!profile.exists ||
+                profile.get("removed") === true ||
+                profile.get("notificationEnabled") === false) {
+                return;
+            }
+
+            transaction.create(notificationRef, {
+                recipientId: entrantId,
+                senderId: null,
+                type: "SYSTEM",
+                content: "The campsite owner rejected your reservation. " +
+                    "Open Bookings and select View Cancelled Reservations for details.",
+                createdAt: FieldValue.serverTimestamp(),
+                lotteryId: null,
+                reservationId,
+                campsiteId: before.get("campsiteId") || null,
+                sendStatus: "SENT"
+            });
+        });
+    }
+);
