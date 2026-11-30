@@ -1,22 +1,26 @@
+// Shows the entrant's active bookings and links to their reservation history.
 package com.charge.reservation.reservation
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.charge.reservation.model.Reservation
+import com.charge.reservation.ui.CampsiteDetailSection
 import java.time.LocalDate
 
 /**
@@ -25,6 +29,10 @@ import java.time.LocalDate
  * Cancelled, rejected, completed, and other entrants'
  * reservations are excluded from the active list.
  * Provides navigation to past and cancelled reservations.
+ * @param onReservationClick opens the selected reservation by ID.
+ * @param onPastReservationsClick opens past reservations when supplied.
+ * @param onCancelledReservationsClick opens cancelled reservations when supplied.
+ * @param onBackClick leaves the booking list.
  */
 @Composable
 fun ActiveReservationsScreen(
@@ -43,68 +51,55 @@ fun ActiveReservationsScreen(
         today = today
     )
 
+    val colors = MaterialTheme.colorScheme
+
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(colors.surfaceColorAtElevation(2.dp))
             .statusBarsPadding()
-            .padding(16.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Button(onClick = onBackClick) {
-            Text("Back")
-        }
+        ReservationScreenHeader("My Active Reservations", onBackClick)
 
-        Text(
-            text = "My Active Reservations",
-            fontSize = 26.sp
-        )
-
-        if (onPastReservationsClick != null) {
-            Button(onClick = onPastReservationsClick) {
-                Text("View Past Reservations")
-            }
-        }
-
-        if (onCancelledReservationsClick != null) {
-            Button(onClick = onCancelledReservationsClick) {
-                Text("View Cancelled Reservations")
+        if (onPastReservationsClick != null || onCancelledReservationsClick != null) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (onPastReservationsClick != null) {
+                    OutlinedButton(onClick = onPastReservationsClick) {
+                        Text("View Past Reservations")
+                    }
+                }
+                if (onCancelledReservationsClick != null) {
+                    OutlinedButton(onClick = onCancelledReservationsClick) {
+                        Text("View Cancelled Reservations")
+                    }
+                }
             }
         }
 
         if (activeReservations.isEmpty()) {
-            Text("You have no active reservations.")
+            Text("You have no active reservations.", color = colors.onSurfaceVariant)
         } else {
             LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 items(
                     items = activeReservations,
                     key = { it.id }
                 ) { reservation ->
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                onReservationClick(reservation.id)
-                            }
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement =
-                                Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = campsiteNames[
-                                    reservation.campsiteId
-                                ] ?: reservation.campsiteId,
-                                fontSize = 20.sp
-                            )
-
-                            Text("Reservation: ${reservation.id}")
-                            Text("Check-in: ${reservation.checkInDate}")
-                            Text("Check-out: ${reservation.checkOutDate}")
-                            Text("Status: ${reservation.status}")
+                    CampsiteDetailSection(
+                        title = campsiteNames[reservation.campsiteId] ?: reservation.campsiteId,
+                        modifier = Modifier.clickable(onClickLabel = "Open reservation details") {
+                            onReservationClick(reservation.id)
                         }
+                    ) {
+                        Text("Reservation: ${reservation.id}")
+                        Text("Check-in: ${reservation.checkInDate ?: "Not specified"}")
+                        Text("Check-out: ${reservation.checkOutDate ?: "Not specified"}")
+                        Text("Status: ${reservation.status}")
                     }
                 }
             }

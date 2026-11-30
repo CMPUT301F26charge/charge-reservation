@@ -3,6 +3,7 @@ package com.charge.reservation.entrant
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,9 +17,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -27,22 +31,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.charge.reservation.model.AvailabilityDay
 import com.charge.reservation.model.Campsite
 import com.charge.reservation.repository.CampsiteRepository
-import com.charge.reservation.ui.CampsiteCard
 import com.charge.reservation.qr.ScanCampsiteQrButton
+import com.charge.reservation.ui.CampsiteCard
+import com.charge.reservation.ui.rememberDefaultCampsitePhotoUrl
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 /**
- * Shows the searchable campsite list and combined filters.
+ * Shows the searchable Explore list with photo cards and combined filters.
  * @param navController navigation controller for the entrant flow
  * @param onCampsiteClick called when an entrant selects a campsite
  * @param onCampsiteQrScanned opens the campsite ID read from a QR code.
@@ -55,6 +58,8 @@ fun ExploreCampsitesScreen(
     onCampsiteQrScanned: ((String) -> Unit)? = null
 ) {
     val repository = remember { CampsiteRepository() }
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
 
     var campsites by remember { mutableStateOf<List<Campsite>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
@@ -67,6 +72,7 @@ fun ExploreCampsitesScreen(
     var checkOutText by rememberSaveable { mutableStateOf("") }
     var guestsText by rememberSaveable { mutableStateOf("") }
     var validationMessage by rememberSaveable { mutableStateOf("") }
+    var scanError by rememberSaveable { mutableStateOf<String?>(null) }
 
     // Only valid filters are applied to the results.
     var activeLocation by rememberSaveable { mutableStateOf("") }
@@ -154,21 +160,35 @@ fun ExploreCampsitesScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.White)
-            .padding(16.dp)
+            .background(colors.surfaceColorAtElevation(2.dp))
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        Text(
-            text = "Explore campsites",
-            fontSize = 21.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color.Black
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Explore campsites",
+                style = typography.headlineSmall,
+                color = colors.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            if (onCampsiteQrScanned != null) {
+                ScanCampsiteQrButton(
+                    onScanError = { scanError = it },
+                    onCampsiteIdScanned = onCampsiteQrScanned
+                )
+            }
+        }
 
         if (onCampsiteQrScanned != null) {
-            ScanCampsiteQrButton(onCampsiteQrScanned)
+            scanError?.let { message ->
+                Text(message, style = typography.bodyMedium, color = colors.error)
+            }
         }
+
+        Spacer(modifier = Modifier.height(8.dp))
 
         OutlinedTextField(
             value = searchText,
@@ -176,6 +196,11 @@ fun ExploreCampsitesScreen(
             label = { Text("Search campsites") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = colors.surface,
+                unfocusedContainerColor = colors.surface
+            ),
             trailingIcon = {
                 if (searchText.isNotEmpty()) {
                     TextButton(onClick = { searchText = "" }) { Text("Clear") }
@@ -212,7 +237,8 @@ fun ExploreCampsitesScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 320.dp)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedTextField(
                     value = locationText,
@@ -242,8 +268,6 @@ fun ExploreCampsitesScreen(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-
-                Spacer(modifier = Modifier.height(8.dp))
 
                 Button(onClick = {
                     val guests = guestsText.trim().toIntOrNull()
@@ -279,29 +303,33 @@ fun ExploreCampsitesScreen(
         }
 
         if (validationMessage.isNotEmpty()) {
-            Text(validationMessage, color = Color.Red)
+            Text(validationMessage, style = typography.bodyMedium, color = colors.error)
         }
 
         Spacer(modifier = Modifier.height(8.dp))
 
         when {
             isLoading -> CircularProgressIndicator()
-            errorMessage.isNotEmpty() -> Text(errorMessage, color = Color.Black)
-            campsites.isEmpty() -> Text("No campsites available.", color = Color.Black)
+            errorMessage.isNotEmpty() -> Text(errorMessage, color = colors.error)
+            campsites.isEmpty() -> Text("No campsites available.", color = colors.onSurfaceVariant)
             isLoadingAvailability -> CircularProgressIndicator()
-            availabilityError.isNotEmpty() -> Text(availabilityError, color = Color.Black)
+            availabilityError.isNotEmpty() -> Text(availabilityError, color = colors.error)
             filteredCampsites.isEmpty() -> Text(
                 "No campsites match your search or filters.",
-                color = Color.Black
+                color = colors.onSurfaceVariant
             )
             else -> {
+                val defaultPhotoUrl = rememberDefaultCampsitePhotoUrl()
+
                 LazyColumn(
                     modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(bottom = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     items(filteredCampsites, key = { it.id }) { campsite ->
                         CampsiteCard(
                             campsite = campsite,
+                            defaultPhotoUrl = defaultPhotoUrl,
                             onClick = { onCampsiteClick(campsite) }
                         )
                     }

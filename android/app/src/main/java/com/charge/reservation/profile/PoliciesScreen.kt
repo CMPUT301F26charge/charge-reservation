@@ -1,5 +1,7 @@
+// Displays the app's policies and community guidelines.
 package com.charge.reservation.profile
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,9 +10,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
+import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -36,7 +40,7 @@ private val policySections = listOf(
                 "campsite owners can identify you and contact you.",
             "Profile pictures must be appropriate and must not show other " +
                 "people without their permission.",
-            "You can delete your profile at any time from the Profile menu. " +
+            "You can delete your profile at any time from Settings on the Profile tab. " +
                 "Deleting your profile cannot be undone.",
             "Administrators may remove profiles that break these guidelines. " +
                 "A removed profile can no longer use the app."
@@ -106,7 +110,7 @@ private val policySections = listOf(
         title = "Notifications",
         points = listOf(
             "You can turn lottery and owner notifications on or off in " +
-                "Notification settings.",
+                "Settings.",
             "If notifications are off, you can still see your lottery results " +
                 "in My lotteries. Check it so you don't miss a booking deadline."
         )
@@ -130,16 +134,20 @@ private val policySections = listOf(
  */
 @Composable
 fun PoliciesScreen() {
+    val colors = MaterialTheme.colorScheme
+
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(colors.surfaceColorAtElevation(2.dp))
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
             text = "Policies and guidelines",
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.titleLarge,
+            color = colors.onSurface,
             modifier = Modifier.semantics { heading() }
         )
 
@@ -149,18 +157,30 @@ fun PoliciesScreen() {
         )
 
         policySections.forEach { section ->
-            HorizontalDivider()
-            PolicySectionView(section)
+            OutlinedCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.outlinedCardColors(
+                    containerColor = colors.surface,
+                    contentColor = colors.onSurfaceVariant
+                )
+            ) {
+                PolicySectionView(section)
+            }
         }
     }
 }
 
 @Composable
 private fun PolicySectionView(section: PolicySection) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        modifier = Modifier.padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
         Text(
             text = section.title,
             style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.semantics { heading() }
         )
 

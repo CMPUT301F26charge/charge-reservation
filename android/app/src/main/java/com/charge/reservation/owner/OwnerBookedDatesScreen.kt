@@ -1,18 +1,19 @@
+// Shows the upcoming and ongoing reservations for an owner's campsite.
 package com.charge.reservation.owner
 
 import android.util.Log
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -24,13 +25,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.charge.reservation.model.Reservation
 import com.charge.reservation.repository.ReservationRepository
+import com.charge.reservation.ui.CampsiteDetailSection
 import java.time.LocalDate
 
+/**
+ * Displays upcoming and ongoing confirmed stays and offers a retry if loading fails.
+ * @param campsiteId identifies the campsite whose stays are shown.
+ * @param campsiteName the listing name shown above the dates.
+ */
 @Composable
 fun OwnerBookedDatesScreen(
     campsiteId: String,
     campsiteName: String
 ) {
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
     val repository = remember { ReservationRepository() }
     var reservations by remember(campsiteId) {
         mutableStateOf<List<Reservation>>(emptyList())
@@ -70,26 +79,33 @@ fun OwnerBookedDatesScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .background(colors.surfaceColorAtElevation(2.dp))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("Booked dates", style = MaterialTheme.typography.headlineSmall)
-        Text(campsiteName, style = MaterialTheme.typography.titleMedium)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Booked dates", style = typography.titleLarge, color = colors.onSurface)
+            Text(campsiteName, style = typography.bodyMedium, color = colors.onSurfaceVariant)
+        }
 
         when {
             isLoading -> CircularProgressIndicator()
 
             loadFailed -> {
-                Text("Could not load booked dates.")
+                Text("Could not load booked dates.", color = colors.error)
                 Button(onClick = { retryCount++ }) {
                     Text("Retry")
                 }
             }
 
-            bookedStays.isEmpty() -> Text("No upcoming or ongoing bookings.")
+            bookedStays.isEmpty() -> Text(
+                "No upcoming or ongoing bookings.",
+                color = colors.onSurfaceVariant
+            )
 
             else -> LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(bookedStays, key = { it.id }) { reservation ->
                     val checkIn = reservation.checkInDate ?: return@items
@@ -102,19 +118,10 @@ fun OwnerBookedDatesScreen(
                         "$firstBookedNight to $lastBookedNight"
                     }
 
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = "Booked nights: $bookedNights",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Text("Reservation ID: ${reservation.id}")
-                            Text("Check-in: $checkIn")
-                            Text("Check-out: $checkOut")
-                        }
+                    CampsiteDetailSection("Booked nights: $bookedNights") {
+                        Text("Reservation ID: ${reservation.id}")
+                        Text("Check-in: $checkIn")
+                        Text("Check-out: $checkOut")
                     }
                 }
             }

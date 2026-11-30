@@ -1,23 +1,25 @@
+// Shows the entrant's past or cancelled bookings and opens their details.
 package com.charge.reservation.reservation
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.charge.reservation.model.Reservation
 import com.charge.reservation.model.ReservationStatus
+import com.charge.reservation.ui.CampsiteDetailSection
 import java.time.LocalDate
 
 /**
@@ -25,6 +27,7 @@ import java.time.LocalDate
  *
  * @param showCancelled Whether to show cancelled and rejected bookings.
  * @param onReservationClick Opens the selected reservation by ID.
+ * @param onBackClick Returns to the active reservation list.
  */
 @Composable
 fun PastReservationsScreen(
@@ -50,62 +53,48 @@ fun PastReservationsScreen(
         )
     }
 
+    val colors = MaterialTheme.colorScheme
+
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(colors.surfaceColorAtElevation(2.dp))
             .statusBarsPadding()
-            .padding(16.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Button(onClick = onBackClick) {
-            Text("Back")
-        }
-
-        Text(
-            text = if (showCancelled) "My Cancelled Reservations"
-                   else "My Past Reservations",
-            fontSize = 26.sp
+        ReservationScreenHeader(
+            title = if (showCancelled) "My Cancelled Reservations" else "My Past Reservations",
+            onBackClick = onBackClick
         )
 
         if (pastReservations.isEmpty()) {
             Text(
                 if (showCancelled) "You have no cancelled reservations."
-                else "You have no past reservations."
+                else "You have no past reservations.",
+                color = colors.onSurfaceVariant
             )
         } else {
             LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 items(
                     items = pastReservations,
                     key = { it.id }
                 ) { reservation ->
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                onReservationClick(reservation.id)
-                            }
+                    CampsiteDetailSection(
+                        title = campsiteNames[reservation.campsiteId] ?: reservation.campsiteId,
+                        modifier = Modifier.clickable(onClickLabel = "Open reservation details") {
+                            onReservationClick(reservation.id)
+                        }
                     ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement =
-                                Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = campsiteNames[
-                                    reservation.campsiteId
-                                ] ?: reservation.campsiteId,
-                                fontSize = 20.sp
-                            )
-
-                            Text("Reservation: ${reservation.id}")
-                            Text("Check-in: ${reservation.checkInDate}")
-                            Text("Check-out: ${reservation.checkOutDate}")
-
-                            if (showCancelled) {
-                                Text("Status: ${reservation.status}")
-                            }
+                        Text("Reservation: ${reservation.id}")
+                        Text("Check-in: ${reservation.checkInDate ?: "Not specified"}")
+                        Text("Check-out: ${reservation.checkOutDate ?: "Not specified"}")
+                        if (showCancelled) {
+                            Text("Status: ${reservation.status}")
                         }
                     }
                 }
