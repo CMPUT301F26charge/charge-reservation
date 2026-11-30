@@ -1,4 +1,5 @@
-﻿package com.charge.reservation.admin
+﻿
+package com.charge.reservation.admin
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,7 @@ fun AdminMenuScreen(
     onImagesClick: () -> Unit,
     onNotificationLogsClick: () -> Unit,
     onMessageLogsClick: () -> Unit,
+    onCampsitesClick: () -> Unit = {},
     onOwnerPrivilegesClick: () -> Unit = {},
     onReviewModerationClick: () -> Unit = {},
 ) {
@@ -31,6 +33,13 @@ fun AdminMenuScreen(
             text = "Admin",
             fontSize = 28.sp
         )
+
+        OutlinedButton(
+            onClick = onCampsitesClick,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Browse campsites")
+        }
 
         OutlinedButton(
             onClick = onProfilesClick,
