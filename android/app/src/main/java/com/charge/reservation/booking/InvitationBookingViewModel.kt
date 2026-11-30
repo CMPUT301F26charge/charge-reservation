@@ -1,4 +1,4 @@
-package com.charge.reservation.booking
+﻿package com.charge.reservation.booking
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -168,7 +168,14 @@ class InvitationBookingViewModel(
         _state.update { it.copy(rangeStart = null, rangeEnd = null) }
     }
 
-    fun book() {
+    fun book(rulesAcknowledged: Boolean = false) {
+        if (!rulesAcknowledged) {
+            _state.update {
+                it.copy(message = "Please acknowledge the campsite rules before booking.")
+            }
+            return
+        }
+
         val s = _state.value
         val details = s.details ?: return
         val campsite = s.selectedCampsite ?: return
