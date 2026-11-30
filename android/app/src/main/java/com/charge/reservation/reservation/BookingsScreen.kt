@@ -41,7 +41,8 @@ import com.charge.reservation.repository.ReservationRepository
 fun BookingsScreen(
     entrantId: String,
     onBackClick: () -> Unit,
-    initialReservationId: String? = null
+    initialReservationId: String? = null,
+    onMessageOwnerClick: ((String) -> Unit)? = null
 ) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
@@ -182,6 +183,7 @@ fun BookingsScreen(
                 } ?: "Campsite unavailable",
                 allowCsvExport = true,
                 entrantId = entrantId,
+                onMessageOwnerClick = onMessageOwnerClick,
                 onCancelReservation = { reservationId, onSuccess, onFailure ->
                     repository.cancelReservation(
                         reservationId = reservationId,
