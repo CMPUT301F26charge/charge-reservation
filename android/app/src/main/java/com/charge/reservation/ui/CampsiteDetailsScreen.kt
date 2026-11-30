@@ -105,7 +105,7 @@ fun CampsiteDetailsScreen(
                 contentPadding = PaddingValues(0.dp)
             ) {
                 Text(
-                    "â€¹",
+                    "‹",
                     fontSize = 30.sp,
                     color = Color.Black
                 )
@@ -176,8 +176,8 @@ fun CampsiteDetailsScreen(
                     } else {
                         ""
                     }
-                    "â˜… ${String.format(Locale.US, "%.2f", average)}$count  Reviews â€º"
-                } ?: "No ratings yet  Reviews â€º",
+                    "★ ${String.format(Locale.US, "%.2f", average)}$count  Reviews ›"
+                } ?: "No ratings yet  Reviews ›",
                 color = Color(0xFF996A00),
                 fontSize = 14.sp,
                 modifier = Modifier
@@ -348,7 +348,7 @@ fun CampsiteDetailsScreen(
                         val start = choice.bookingStartDate
                         val end = choice.bookingEndDate
                         val label = if (start != null && end != null) {
-                            "$code Â· $start to $end"
+                            "$code · $start to $end"
                         } else {
                             code
                         }
