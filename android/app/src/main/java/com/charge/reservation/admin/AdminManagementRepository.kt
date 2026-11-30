@@ -1,3 +1,4 @@
+// Loads admin management details and delegates destructive actions to Cloud Functions.
 package com.charge.reservation.admin
 
 import com.charge.reservation.model.Campsite
@@ -162,28 +163,27 @@ class AdminManagementRepository(
             .call(mapOf("userId" to id)).await()
     }
 
+    /**
+     * Revokes an owner's role and cleans up their listings and future reservations.
+     *
+     * @param targetId the active non-admin owner whose privileges are being revoked.
+     * @throws IllegalStateException if the caller or target is ineligible.
+     */
     suspend fun removeOwnerRole(targetId: String) {
         val adminId = auth.currentUser?.uid
             ?: throw IllegalStateException("Please sign in first.")
         requireAdmin()
         require(targetId != adminId) { "You cannot remove your own owner role." }
 
-        val adminRef = db.collection("users").document(adminId)
-        val targetRef = db.collection("users").document(targetId)
-        db.runTransaction { tx ->
-            val admin = tx.get(adminRef)
-            val target = tx.get(targetRef)
-            if (!admin.exists() || admin.getBoolean("isAdmin") != true ||
-                admin.getBoolean("removed") == true
-            ) throw IllegalStateException("Administrator access required.")
-            if (!target.exists() || target.getBoolean("removed") == true) {
-                throw IllegalStateException("This profile is unavailable.")
-            }
-            if (target.getBoolean("isAdmin") == true) {
-                throw IllegalStateException("An administrator's owner role cannot be removed here.")
-            }
-            tx.update(targetRef, "isOwner", false)
-            Unit
-        }.await()
+        val target = db.collection("users").document(targetId).get(Source.SERVER).await()
+        check(target.exists() && target.getBoolean("removed") != true) {
+            "This profile is unavailable."
+        }
+        check(target.getBoolean("isAdmin") != true) {
+            "An administrator's owner role cannot be removed here."
+        }
+
+        functions.getHttpsCallable("removeOwnerPrivileges")
+            .call(mapOf("ownerId" to targetId)).await()
     }
 }
