@@ -1,11 +1,14 @@
+// Collects the campsite, schedule, and entrant limits for a new or existing lottery.
 package com.charge.reservation.lottery
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -14,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Text
+import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.charge.reservation.model.Campsite
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -47,6 +50,7 @@ import java.time.Duration
 import androidx.compose.material3.Button
 import com.charge.reservation.model.Lottery
 import com.charge.reservation.model.MAX_LOTTERY_CAMPSITES
+import com.charge.reservation.ui.CampsiteDetailSection
 
 /**
  * Collects shared lottery settings for publishing or editing an owner's lottery.
@@ -137,297 +141,301 @@ fun CreateLotteryScreen(
 
     val oneDayMillis = Duration.ofDays(1).toMillis()
 
+    val colors = MaterialTheme.colorScheme
+
+    val registrationOpensAt = lotteryDateTimeInstant(
+        registrationStartDateMillis,
+        registrationStartMinutes,
+        timeZone,
+        savedOpening
+    )
+    val registrationClosesAt = lotteryDateTimeInstant(
+        registrationEndDateMillis,
+        registrationEndMinutes,
+        timeZone,
+        savedClosing
+    )
+
+    val deadlineAt = lotteryDateTimeInstant(
+        bookingDeadlineDateMillis,
+        bookingDeadlineMinutes,
+        timeZone,
+        savedDeadline
+    )
+
+    val bookingBeginsAt = lotteryDateTimeInstant(
+        bookingStartDateMillis,
+        0,
+        timeZone
+    )
+
+    val deadlineError = when {
+        deadlineAt != null && registrationClosesAt != null &&
+                !deadlineAt.isAfter(registrationClosesAt) ->
+            "Deadline must be after registration closes."
+
+        deadlineAt != null && bookingBeginsAt != null &&
+                !deadlineAt.isBefore(bookingBeginsAt) ->
+            "Deadline must be before the booking period begins."
+
+        else -> null
+    }
+
+    val winnerCount = winnerCountInput.toIntOrNull()
+    val invalidWinnerCount = winnerCountInput.isNotEmpty() &&
+            (winnerCount == null || winnerCount <= 0)
+
+    val capacityText = waitlistCapacityInput.trim()
+    val waitlistCapacity = capacityText.toIntOrNull()
+    val capacityError = if (
+        capacityText.isNotEmpty() && (waitlistCapacity == null || waitlistCapacity <= 0)
+    ) {
+        "Enter a whole number greater than zero."
+    } else {
+        null
+    }
+
+    val bookingStart = bookingStartDateMillis
+    val bookingEnd = bookingEndDateMillis
+
+    val formError = when {
+        selectedCampsiteIds.isEmpty() ->
+            "Select at least one campsite."
+
+        selectedCampsiteIds.size + contributedCampsiteCount > MAX_LOTTERY_CAMPSITES ->
+            "Select up to $MAX_LOTTERY_CAMPSITES campsites, including contributions."
+
+        registrationOpensAt == null ->
+            "Select the registration opening date and time."
+
+        registrationClosesAt == null ->
+            "Select the registration closing date and time."
+
+        !registrationClosesAt.isAfter(registrationOpensAt) ->
+            "Registration must close after it opens."
+
+        bookingStart == null ->
+            "Select the earliest check-in date."
+
+        bookingEnd == null ->
+            "Select the latest checkout date."
+
+        bookingEnd <= bookingStart ->
+            "Checkout must be after check-in."
+
+        deadlineAt == null ->
+            "Select the booking deadline date and time."
+
+        deadlineError != null ->
+            deadlineError
+
+        winnerCount == null || winnerCount <= 0 ->
+            "Enter a whole number of winners greater than zero."
+
+        capacityError != null -> capacityError
+
+        else -> null
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(colors.surfaceColorAtElevation(2.dp))
+            .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
             text = if (isEditing) "Edit lottery" else "Create lottery",
-            fontSize = 28.sp
+            style = MaterialTheme.typography.titleLarge,
+            color = colors.onSurface
         )
 
-        Text("Campsites", style = MaterialTheme.typography.titleMedium)
-        if (contributedCampsiteCount > 0) {
-            Text("Campsites contributed by other owners: $contributedCampsiteCount")
+        CampsiteDetailSection("Campsites") {
+            if (contributedCampsiteCount > 0) {
+                Text("Campsites contributed by other owners: $contributedCampsiteCount")
+            }
+
+            for (site in selectableCampsites) {
+                val isSelected = site.id in selectedCampsiteIds
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .toggleable(
+                            value = isSelected,
+                            enabled = !isSaving,
+                            role = Role.Checkbox,
+                            onValueChange = { checked ->
+                                checkedCampsiteIds = ArrayList(
+                                    if (checked) checkedCampsiteIds + site.id
+                                    else checkedCampsiteIds - site.id
+                                )
+                            }
+                        ),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = isSelected,
+                        onCheckedChange = null,
+                        enabled = !isSaving
+                    )
+                    Text(site.name)
+                }
+            }
         }
 
-        for (site in selectableCampsites) {
-            val isSelected = site.id in selectedCampsiteIds
+        CampsiteDetailSection("Registration") {
+            Text("Time zone: $timeZoneId")
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .toggleable(
-                        value = isSelected,
-                        enabled = !isSaving,
-                        role = Role.Checkbox,
-                        onValueChange = { checked ->
-                            checkedCampsiteIds = ArrayList(
-                                if (checked) checkedCampsiteIds + site.id
-                                else checkedCampsiteIds - site.id
-                            )
-                        }
-                    ),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
+            LotteryDateField(
+                label = "Registration opens",
+                selectedDateMillis = registrationStartDateMillis,
+                onDateSelected = { newStart ->
+                    registrationStartDateMillis = newStart
+
+                    val endDate = registrationEndDateMillis
+                    if (endDate != null && endDate < newStart) {
+                        registrationEndDateMillis = null
+                    }
+                }
+            )
+
+            LotteryTimeField(
+                label = "Opening time",
+                selectedMinutes = registrationStartMinutes,
+                onTimeSelected = { registrationStartMinutes = it }
+            )
+
+            LotteryDateField(
+                label = "Registration closes",
+                selectedDateMillis = registrationEndDateMillis,
+                minDateMillis = registrationStartDateMillis,
+                onDateSelected = { newEnd ->
+                    registrationEndDateMillis = newEnd
+
+                    val bookingStart = bookingStartDateMillis
+                    if (bookingStart != null && bookingStart <= newEnd) {
+                        bookingStartDateMillis = null
+                        bookingEndDateMillis = null
+                    }
+                }
+            )
+
+            LotteryTimeField(
+                label = "Closing time",
+                selectedMinutes = registrationEndMinutes,
+                onTimeSelected = { registrationEndMinutes = it }
+            )
+
+            if (
+                registrationOpensAt != null && registrationClosesAt != null &&
+                !registrationClosesAt.isAfter(registrationOpensAt)
             ) {
-                Checkbox(
-                    checked = isSelected,
-                    onCheckedChange = null,
-                    enabled = !isSaving
+                Text(
+                    text = "Closing time must be after opening time.",
+                    color = colors.error
                 )
-                Text(site.name)
             }
         }
 
-        Text("Time zone: $timeZoneId")
+        CampsiteDetailSection("Booking deadline") {
+            Text("Winners must confirm their reservation by this deadline.")
 
-        LotteryDateField(
-            label = "Registration opens",
-            selectedDateMillis = registrationStartDateMillis,
-            onDateSelected = { newStart ->
-                registrationStartDateMillis = newStart
+            LotteryDateField(
+                label = "Deadline date",
+                selectedDateMillis = bookingDeadlineDateMillis,
+                minDateMillis = registrationEndDateMillis,
+                onDateSelected = { bookingDeadlineDateMillis = it }
+            )
 
-                val endDate = registrationEndDateMillis
-                if (endDate != null && endDate < newStart) {
-                    registrationEndDateMillis = null
-                }
+            LotteryTimeField(
+                label = "Deadline time",
+                selectedMinutes = bookingDeadlineMinutes,
+                onTimeSelected = { bookingDeadlineMinutes = it }
+            )
+
+            if (deadlineError != null) {
+                Text(
+                    text = deadlineError,
+                    color = colors.error
+                )
             }
-        )
+        }
 
-        LotteryTimeField(
-            label = "Opening time",
-            selectedMinutes = registrationStartMinutes,
-            onTimeSelected = { registrationStartMinutes = it }
-        )
+        CampsiteDetailSection("Booking period") {
+            LotteryDateField(
+                label = "Earliest check-in",
+                selectedDateMillis = bookingStartDateMillis,
+                minDateMillis = registrationEndDateMillis?.let {
+                    it + oneDayMillis
+                },
+                onDateSelected = { newStart ->
+                    bookingStartDateMillis = newStart
 
-        LotteryDateField(
-            label = "Registration closes",
-            selectedDateMillis = registrationEndDateMillis,
-            minDateMillis = registrationStartDateMillis,
-            onDateSelected = { newEnd ->
-                registrationEndDateMillis = newEnd
-
-                val bookingStart = bookingStartDateMillis
-                if (bookingStart != null && bookingStart <= newEnd) {
-                    bookingStartDateMillis = null
-                    bookingEndDateMillis = null
+                    val endDate = bookingEndDateMillis
+                    if (endDate != null && endDate <= newStart) {
+                        bookingEndDateMillis = null
+                    }
                 }
-            }
-        )
+            )
 
-        LotteryTimeField(
-            label = "Closing time",
-            selectedMinutes = registrationEndMinutes,
-            onTimeSelected = { registrationEndMinutes = it }
-        )
-
-        val registrationOpensAt = lotteryDateTimeInstant(
-            registrationStartDateMillis,
-            registrationStartMinutes,
-            timeZone,
-            savedOpening
-        )
-        val registrationClosesAt = lotteryDateTimeInstant(
-            registrationEndDateMillis,
-            registrationEndMinutes,
-            timeZone,
-            savedClosing
-        )
-
-        if (
-            registrationOpensAt != null && registrationClosesAt != null &&
-            !registrationClosesAt.isAfter(registrationOpensAt)
-        ) {
-            Text(
-                text = "Closing time must be after opening time.",
-                color = MaterialTheme.colorScheme.error
+            LotteryDateField(
+                label = "Latest checkout",
+                selectedDateMillis = bookingEndDateMillis,
+                minDateMillis = bookingStartDateMillis?.let {
+                    it + oneDayMillis
+                },
+                onDateSelected = { bookingEndDateMillis = it }
             )
         }
 
-        Text(
-            text = "Booking deadline",
-            fontSize = 20.sp
-        )
+        CampsiteDetailSection("Entrant limits") {
+            OutlinedTextField(
+                value = winnerCountInput,
+                onValueChange = { winnerCountInput = it },
+                label = { Text("Number of winners") },
+                isError = invalidWinnerCount,
+                supportingText = {
+                    if (invalidWinnerCount) {
+                        Text("Enter a whole number greater than zero.")
+                    }
+                },
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number
+                ),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
 
-        Text("Winners must confirm their reservation by this deadline.")
-
-        LotteryDateField(
-            label = "Deadline date",
-            selectedDateMillis = bookingDeadlineDateMillis,
-            minDateMillis = registrationEndDateMillis,
-            onDateSelected = { bookingDeadlineDateMillis = it }
-        )
-
-        LotteryTimeField(
-            label = "Deadline time",
-            selectedMinutes = bookingDeadlineMinutes,
-            onTimeSelected = { bookingDeadlineMinutes = it }
-        )
-
-        val deadlineAt = lotteryDateTimeInstant(
-            bookingDeadlineDateMillis,
-            bookingDeadlineMinutes,
-            timeZone,
-            savedDeadline
-        )
-
-        val bookingBeginsAt = lotteryDateTimeInstant(
-            bookingStartDateMillis,
-            0,
-            timeZone
-        )
-
-        val deadlineError = when {
-            deadlineAt != null && registrationClosesAt != null &&
-                    !deadlineAt.isAfter(registrationClosesAt) ->
-                "Deadline must be after registration closes."
-
-            deadlineAt != null && bookingBeginsAt != null &&
-                    !deadlineAt.isBefore(bookingBeginsAt) ->
-                "Deadline must be before the booking period begins."
-
-            else -> null
-        }
-
-        if (deadlineError != null) {
-            Text(
-                text = deadlineError,
-                color = MaterialTheme.colorScheme.error
+            OutlinedTextField(
+                value = waitlistCapacityInput,
+                onValueChange = { waitlistCapacityInput = it },
+                label = { Text("Waitlist limit (optional)") },
+                supportingText = { Text(capacityError ?: "Leave blank for no limit.") },
+                isError = capacityError != null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
             )
         }
 
-        Text(
-            text = "Booking period",
-            fontSize = 20.sp
-        )
-
-        LotteryDateField(
-            label = "Earliest check-in",
-            selectedDateMillis = bookingStartDateMillis,
-            minDateMillis = registrationEndDateMillis?.let {
-                it + oneDayMillis
-            },
-            onDateSelected = { newStart ->
-                bookingStartDateMillis = newStart
-
-                val endDate = bookingEndDateMillis
-                if (endDate != null && endDate <= newStart) {
-                    bookingEndDateMillis = null
-                }
-            }
-        )
-
-        LotteryDateField(
-            label = "Latest checkout",
-            selectedDateMillis = bookingEndDateMillis,
-            minDateMillis = bookingStartDateMillis?.let {
-                it + oneDayMillis
-            },
-            onDateSelected = { bookingEndDateMillis = it }
-        )
-
-        val winnerCount = winnerCountInput.toIntOrNull()
-        val invalidWinnerCount = winnerCountInput.isNotEmpty() &&
-                (winnerCount == null || winnerCount <= 0)
-
-        OutlinedTextField(
-            value = winnerCountInput,
-            onValueChange = { winnerCountInput = it },
-            label = { Text("Number of winners") },
-            isError = invalidWinnerCount,
-            supportingText = {
-                if (invalidWinnerCount) {
-                    Text("Enter a whole number greater than zero.")
-                }
-            },
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Number
-            ),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        val capacityText = waitlistCapacityInput.trim()
-        val waitlistCapacity = capacityText.toIntOrNull()
-        val capacityError = if (
-            capacityText.isNotEmpty() && (waitlistCapacity == null || waitlistCapacity <= 0)
-        ) {
-            "Enter a whole number greater than zero."
-        } else {
-            null
+        if (formError != null) {
+            Text(formError, color = colors.onSurfaceVariant)
         }
-
-        OutlinedTextField(
-            value = waitlistCapacityInput,
-            onValueChange = { waitlistCapacityInput = it },
-            label = { Text("Waitlist limit (optional)") },
-            supportingText = { Text(capacityError ?: "Leave blank for no limit.") },
-            isError = capacityError != null,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-
-        val bookingStart = bookingStartDateMillis
-        val bookingEnd = bookingEndDateMillis
-
-        val formError = when {
-            selectedCampsiteIds.isEmpty() ->
-                "Select at least one campsite."
-
-            selectedCampsiteIds.size + contributedCampsiteCount > MAX_LOTTERY_CAMPSITES ->
-                "Select up to $MAX_LOTTERY_CAMPSITES campsites, including contributions."
-
-            registrationOpensAt == null ->
-                "Select the registration opening date and time."
-
-            registrationClosesAt == null ->
-                "Select the registration closing date and time."
-
-            !registrationClosesAt.isAfter(registrationOpensAt) ->
-                "Registration must close after it opens."
-
-            bookingStart == null ->
-                "Select the earliest check-in date."
-
-            bookingEnd == null ->
-                "Select the latest checkout date."
-
-            bookingEnd <= bookingStart ->
-                "Checkout must be after check-in."
-
-            deadlineAt == null ->
-                "Select the booking deadline date and time."
-
-            deadlineError != null ->
-                deadlineError
-
-            winnerCount == null || winnerCount <= 0 ->
-                "Enter a whole number of winners greater than zero."
-
-            capacityError != null -> capacityError
-
-            else -> null
-        }
-
-        Text(
-            text = formError ?: "All required details are complete."
-        )
 
         if (errorMessage.isNotEmpty()) {
             Text(
                 text = errorMessage,
-                color = MaterialTheme.colorScheme.error
+                color = colors.error
             )
         }
 
         Button(
+            modifier = Modifier.fillMaxWidth(),
             enabled = formError == null && !isSaving,
             onClick = {
                 if (formError == null && !isSaving) {
@@ -597,7 +605,9 @@ private fun LotteryTimeField(
 
         AlertDialog(
             onDismissRequest = { showPicker = false },
-            title = { Text(label) },
+            title = { Text(label, style = MaterialTheme.typography.titleLarge) },
+            shape = MaterialTheme.shapes.large,
+            containerColor = MaterialTheme.colorScheme.surface,
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(

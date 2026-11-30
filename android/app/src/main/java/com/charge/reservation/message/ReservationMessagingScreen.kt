@@ -1,5 +1,8 @@
+// Lets owners message reservation holders and displays received messages.
 package com.charge.reservation.message
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -7,18 +10,31 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.charge.reservation.repository.CampsiteRepository
+import com.charge.reservation.ui.CampsiteDetailSection
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.functions.FirebaseFunctions
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 
+/**
+ * Identifies a reservation that can still receive a message.
+ * @property id the reservation ID sent to the message endpoint.
+ * @property dates the stay date range displayed beside the recipient.
+ * @property guestName the name saved on the reservation, or a fallback for older bookings.
+ */
 private data class ReservationRecipient(
     val id: String,
-    val entrantId: String,
-    val dates: String
+    val dates: String,
+    val guestName: String
 )
 
+/**
+ * Lets the owner select an active reservation and send its holder a message.
+ * The form reports loading and send errors and keeps the draft after a failed send.
+ * @param campsiteId identifies the campsite whose reservations can be selected.
+ */
 @Composable
 fun ReservationMessagingScreen(campsiteId: String) {
     val db = remember { FirebaseFirestore.getInstance() }
@@ -72,10 +88,12 @@ fun ReservationMessagingScreen(campsiteId: String) {
                             entrant.isBlank()
                         ) return@mapNotNull null
 
+                        val guestName = (doc.get("entrantDisplayName") as? String)?.trim()
+                            ?.takeIf { it.isNotEmpty() } ?: "Name unavailable"
                         ReservationRecipient(
-                            doc.id,
-                            entrant,
-                            "${doc.get("checkInDate")} to ${doc.get("checkOutDate")}"
+                            id = doc.id,
+                            dates = "${doc.get("checkInDate")} to ${doc.get("checkOutDate")}",
+                            guestName = guestName
                         )
                     }
 
@@ -125,82 +143,132 @@ fun ReservationMessagingScreen(campsiteId: String) {
         }
     }
 
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+
     Column(
-        Modifier.fillMaxSize().padding(16.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.surfaceColorAtElevation(2.dp))
+            .imePadding()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Message a reservation holder",
-            style = MaterialTheme.typography.headlineSmall)
+        Text("Message a reservation holder", style = typography.titleLarge, color = colors.onSurface)
 
-        Text(feedback)
-
-        if (loading) {
-            CircularProgressIndicator()
-        } else if (recipients.isEmpty()) {
-            Text("No active reservations.")
+        if (feedback.isNotBlank()) {
+            Text(feedback, color = colors.onSurfaceVariant)
         }
 
-        LazyColumn(Modifier.weight(1f)) {
+        when {
+            loading -> CircularProgressIndicator()
+            recipients.isEmpty() -> Text("No active reservations.", color = colors.onSurfaceVariant)
+            else -> Text("Select a reservation", style = typography.titleMedium)
+        }
+
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             items(recipients, key = { it.id }) { recipient ->
-                OutlinedButton(
-                    enabled = !sending,
-                    onClick = {
+                CampsiteDetailSection(
+                    title = recipient.dates,
+                    modifier = Modifier.clickable(enabled = !sending, onClickLabel = "Select reservation") {
                         selected = recipient
                         content = ""
                     }
                 ) {
-                    Text("${recipient.entrantId}\n${recipient.dates}")
+                    Text("Reservation holder: ${recipient.guestName}")
                 }
             }
         }
 
         selected?.let { recipient ->
-            Text("Recipient: ${recipient.entrantId}")
+            CampsiteDetailSection("Write message") {
+                Text("Recipient: ${recipient.guestName}")
 
-            OutlinedTextField(
-                value = content,
-                onValueChange = { content = it },
-                label = { Text("Message") },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !sending
-            )
+                OutlinedTextField(
+                    value = content,
+                    onValueChange = { content = it },
+                    label = { Text("Message") },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !sending,
+                    minLines = 2,
+                    maxLines = 4
+                )
 
-            Button(
-                enabled = content.isNotBlank() && !sending,
-                onClick = {
-                    sending = true
-                    FirebaseFunctions.getInstance()
-                        .getHttpsCallable("sendReservationMessage")
-                        .call(mapOf(
-                            "reservationId" to recipient.id,
-                            "content" to content.trim()
-                        ))
-                        .addOnSuccessListener {
-                            sending = false
-                            content = ""
-                            selected = null
-                            feedback = "Message sent."
-                        }
-                        .addOnFailureListener {
-                            sending = false
-                            feedback = it.localizedMessage ?: "Message failed."
-                        }
+                Button(
+                    enabled = content.isNotBlank() && !sending,
+                    onClick = {
+                        sending = true
+                        FirebaseFunctions.getInstance()
+                            .getHttpsCallable("sendReservationMessage")
+                            .call(mapOf(
+                                "reservationId" to recipient.id,
+                                "content" to content.trim()
+                            ))
+                            .addOnSuccessListener {
+                                sending = false
+                                content = ""
+                                selected = null
+                                feedback = "Message sent."
+                            }
+                            .addOnFailureListener {
+                                sending = false
+                                feedback = it.localizedMessage ?: "Message failed."
+                            }
+                    }
+                ) {
+                    Text(if (sending) "Sending..." else "Send message")
                 }
-            ) {
-                Text("Send message")
             }
         }
     }
 }
 
+/**
+ * The message fields used in the personal inbox and the admin log.
+ * @property id the message document ID, used to identify the row.
+ * @property campsiteId the listing that sent the message.
+ * @property senderId the sender reference displayed in the admin log.
+ * @property recipientId the recipient reference displayed in the admin log.
+ * @property content the message body.
+ * @property sentAt the printable timestamp, or empty for a pending message.
+ */
+private data class ReservationMessage(
+    val id: String,
+    val campsiteId: String?,
+    val senderId: String?,
+    val recipientId: String?,
+    val content: String,
+    val sentAt: String
+)
+
+/**
+ * Displays reservation messages newest first, or message logs for an administrator.
+ * The personal inbox identifies the sender by campsite name when available.
+ * @param userId identifies the recipient when displaying a personal inbox.
+ * @param admin whether to display the administrator's message logs.
+ */
 @Composable
 fun ReservationMessagesScreen(userId: String, admin: Boolean = false) {
     val db = remember { FirebaseFirestore.getInstance() }
-    var messages by remember { mutableStateOf<List<String>>(emptyList()) }
-    var errorText by remember { mutableStateOf("") }
-    var loading by remember { mutableStateOf(true) }
+    val campsiteRepository = remember { CampsiteRepository() }
+    var campsiteNames by remember(userId, admin) {
+        mutableStateOf<Map<String, String>>(emptyMap())
+    }
+    var messages by remember(userId, admin) {
+        mutableStateOf<List<ReservationMessage>>(emptyList())
+    }
+    var errorText by remember(userId, admin) { mutableStateOf("") }
+    var loading by remember(userId, admin) { mutableStateOf(true) }
 
     DisposableEffect(userId, admin) {
+        val campsiteListener = if (admin) null else campsiteRepository.listenToActiveCampsites(
+            onSuccess = { campsites -> campsiteNames = campsites.associate { it.id to it.name } },
+            onFailure = { campsiteNames = emptyMap() }
+        )
+
         val collection = db.collection("messages")
         val query = if (admin) collection
             else collection.whereEqualTo("recipientId", userId)
@@ -210,43 +278,72 @@ fun ReservationMessagesScreen(userId: String, admin: Boolean = false) {
             if (error != null) {
                 errorText = error.localizedMessage ?: "Unable to load messages."
             } else {
-                messages = snapshot?.documents
-                    ?.sortedByDescending { it.getTimestamp("createdAt") }
-                    ?.map {
-                        "From: ${it.getString("senderId")}\n" +
-                        "To: ${it.getString("recipientId")}\n" +
-                        "${it.getString("content")}\n" +
-                        "${it.getTimestamp("createdAt")?.toDate() ?: ""}"
-                    } ?: emptyList()
+                errorText = ""
+                messages = snapshot?.documents.orEmpty()
+                    .sortedByDescending { it.getTimestamp("createdAt") }
+                    .map { document ->
+                        ReservationMessage(
+                            id = document.id,
+                            campsiteId = document.getString("campsiteId"),
+                            senderId = document.getString("senderId"),
+                            recipientId = document.getString("recipientId"),
+                            content = document.getString("content").orEmpty(),
+                            sentAt = document.getTimestamp("createdAt")?.toDate()?.toString().orEmpty()
+                        )
+                    }
             }
         }
 
-        onDispose { listener.remove() }
+        onDispose {
+            listener.remove()
+            campsiteListener?.remove()
+        }
     }
 
+    val colors = MaterialTheme.colorScheme
+
     Column(
-        Modifier.fillMaxSize().padding(16.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.surfaceColorAtElevation(2.dp))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
             if (admin) "Message logs" else "Messages",
-            style = MaterialTheme.typography.headlineSmall
+            style = MaterialTheme.typography.titleLarge,
+            color = colors.onSurface
         )
 
-        if (errorText.isNotBlank()) Text(errorText)
+        if (errorText.isNotBlank()) Text(errorText, color = colors.error)
 
         if (loading) {
             CircularProgressIndicator()
         } else if (messages.isEmpty()) {
-            Text("No messages.")
+            Text("No messages.", color = colors.onSurfaceVariant)
         }
 
         LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            items(messages) { message ->
-                Card(Modifier.fillMaxWidth()) {
-                    Text(message, Modifier.padding(16.dp))
+            items(messages, key = { it.id }) { message ->
+                val sender = if (admin) {
+                    message.senderId ?: "Unknown sender"
+                } else {
+                    message.campsiteId?.let { campsiteNames[it] }?.trim()
+                        ?.takeIf { it.isNotEmpty() } ?: "Campsite owner"
+                }
+
+                CampsiteDetailSection("From: $sender") {
+                    if (admin) {
+                        Text("To: ${message.recipientId ?: "Unknown recipient"}")
+                    }
+                    Text(message.content, color = colors.onSurface)
+                    if (message.sentAt.isNotEmpty()) {
+                        Text(message.sentAt, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }

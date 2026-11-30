@@ -1,3 +1,4 @@
+// Connects the role-specific navigation bars and screen destinations.
 package com.charge.reservation
 
 import android.util.Log
@@ -33,6 +34,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.res.painterResource
+import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 
@@ -72,7 +74,7 @@ import com.charge.reservation.owner.OwnerLotteryEntrantsScreen
 import com.charge.reservation.owner.OwnerLotteriesScreen
 import com.charge.reservation.owner.ShareLotteryInvitationScreen
 import com.charge.reservation.owner.JoinSharedLotteryScreen
-import com.charge.reservation.profile.NotificationSettingsScreen
+import com.charge.reservation.profile.ProfileSettingsScreen
 import com.charge.reservation.profile.PoliciesScreen
 import com.charge.reservation.review.CreateReviewScreen
 import com.charge.reservation.review.ReviewsScreen
@@ -84,6 +86,12 @@ import com.charge.reservation.admin.AdminProfilesRoute
 import com.charge.reservation.admin.AdminNotificationLogsRoute
 
 private const val LOTTERY_FORM_ROUTE = "createLottery/{campsiteId}?lotteryId={lotteryId}"
+private const val BOOKINGS_ROUTE = "bookings?reservationId={reservationId}"
+
+private val bottomTabRoutes = setOf(
+    "home", "lotteries", "ownerCampsites", "ownerLotteries",
+    "bookings", "profile", "adminCampsites", "admin"
+)
 
 /**
  * Connects role navigation with profile, campsite, lottery, and booking screens.
@@ -101,13 +109,27 @@ fun AppNavigation(
     val navController = rememberNavController()
     val currentScreenEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentScreenEntry?.destination?.route
+    var selectedTabRoute by rememberSaveable(profile.id) { mutableStateOf("home") }
+
+    // Detail screens keep the tab that was selected before they opened.
+    DisposableEffect(navController, profile.id) {
+        val listener = NavController.OnDestinationChangedListener { _, destination, _ ->
+            val route = destination.route?.substringBefore('?')
+            if (route != null && route in bottomTabRoutes) {
+                selectedTabRoute = route
+            }
+        }
+        navController.addOnDestinationChangedListener(listener)
+        onDispose { navController.removeOnDestinationChangedListener(listener) }
+    }
+
     val showBackButton = currentRoute in listOf(
         "ownerCampsiteDetails/{campsiteId}",
-        "ownerLotteries",
         "shareLotteryInvitation/{lotteryId}",
         "joinSharedLottery/{campsiteId}",
         "ownerLotteryEntrants/{lotteryId}",
         "ownerBookedDates/{campsiteId}",
+        "reservationMessaging/{campsiteId}",
         "createCampsite",
         "editCampsite/{campsiteId}",
         LOTTERY_FORM_ROUTE,
@@ -116,12 +138,15 @@ fun AppNavigation(
         "notifications",
         "sentNotifications",
         "createNotification",
-        "notificationSettings",
+        "settings",
         "messages",
         "policies",
         "campsiteReviews/{campsiteId}",
         "createReview/{campsiteId}",
+        "createReview/{campsiteId}",
         "adminCampsites",
+        "adminOwnerPrivileges",
+        "adminReviewModeration",
         "adminProfiles",
         "adminImages",
         "adminNotificationLogs",
@@ -145,6 +170,8 @@ fun AppNavigation(
     val lotteryRepository = remember { LotteryRepository() }
     var isSavingNotificationPreference by remember(profile.id) { mutableStateOf(false) }
     var notificationPreferenceError by remember(profile.id) { mutableStateOf("") }
+    var isDeletingProfile by remember(profile.id) { mutableStateOf(false) }
+    var deleteProfileError by remember(profile.id) { mutableStateOf("") }
 
     val availableRoles = buildList<String> {
         if (!profile.removed) {
@@ -283,9 +310,9 @@ fun AppNavigation(
         bottomBar = {
             AppBottomBar(
                 activeRole = activeRole,
-                currentRoute = currentRoute,
+                selectedRoute = selectedTabRoute,
                 onNavigate = { route ->
-                    if (currentRoute != route) {
+                    if (currentRoute?.substringBefore('?') != route) {
                         navController.navigate(route) {
                             popUpTo("home")
                             launchSingleTop = true
@@ -575,7 +602,14 @@ fun AppNavigation(
                         lotteryId = lotteryId,
                         initialCampsiteId = campsiteId,
                         onBack = { navController.popBackStack() },
-                        onBooked = { navController.popBackStack() }
+                        onBooked = { navController.popBackStack() },
+                        onViewBooking = { reservationId ->
+                            selectedRole = "Entrant"
+                            navController.navigate("bookings?reservationId=${Uri.encode(reservationId)}") {
+                                popUpTo("home")
+                                launchSingleTop = true
+                            }
+                        }
                     )
                 }
             }
@@ -610,7 +644,17 @@ fun AppNavigation(
                 }
             }
 
-            composable("bookings") {
+            composable(
+                route = BOOKINGS_ROUTE,
+                arguments = listOf(
+                    navArgument("reservationId") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    }
+                )
+            ) { entry ->
+                val reservationId = entry.arguments?.getString("reservationId")
                 if (activeRole == "Owner" && profile.isOwner && !profile.removed) {
                     when {
                         isLoadingOwnerCampsites -> CircularProgressIndicator()
@@ -628,6 +672,7 @@ fun AppNavigation(
                 } else if (profile.isEntrant && !profile.removed) {
                     BookingsScreen(
                         entrantId = profile.id,
+                        initialReservationId = reservationId,
                         onBackClick = {
                             // Return to the existing Home destination.
                             navController.navigate("home") {
@@ -642,10 +687,49 @@ fun AppNavigation(
             }
 
             composable("profile") {
-                var isDeletingProfile by remember(profile.id) { mutableStateOf(false) }
-                var deleteProfileError by remember(profile.id) { mutableStateOf("") }
-
                 ProfileMenuScreen(
+                    onPersonalInfoClick = { navController.navigate("personalInfo") },
+                    onNotificationsClick = { navController.navigate("notifications") },
+                    onSettingsClick = { navController.navigate("settings") },
+                    onPoliciesClick = { navController.navigate("policies") },
+                    onMessagesClick = { navController.navigate("messages") }
+                )
+            }
+
+            composable("settings") {
+                ProfileSettingsScreen(
+                    notificationEnabled = profile.notificationEnabled,
+                    isSavingNotificationPreference = isSavingNotificationPreference,
+                    notificationSaveError = notificationPreferenceError,
+                    onNotificationEnabledChange = if (profile.isEntrant && !profile.removed) {
+                        { enabled ->
+                            if (!isSavingNotificationPreference) {
+                                isSavingNotificationPreference = true
+                                notificationPreferenceError = ""
+
+                                userProfileRepository.updateNotificationPreference(
+                                    userId = profile.id,
+                                    enabled = enabled,
+                                    onSuccess = {
+                                        onNotificationPreferenceUpdated(profile.id, enabled)
+                                        isSavingNotificationPreference = false
+                                    },
+                                    onFailure = { exception ->
+                                        Log.e(
+                                            "NotificationSettings",
+                                            "Could not save notification preference",
+                                            exception
+                                        )
+                                        notificationPreferenceError =
+                                            "Could not save your preference. Please try again."
+                                        isSavingNotificationPreference = false
+                                    }
+                                )
+                            }
+                        }
+                    } else {
+                        null
+                    },
                     isDeletingProfile = isDeletingProfile,
                     deleteProfileError = deleteProfileError,
                     onDeleteProfileConfirmed = {
@@ -671,62 +755,8 @@ fun AppNavigation(
                                 }
                             )
                         }
-                    },
-                    onPersonalInfoClick = {
-                        navController.navigate("personalInfo")
-                    },
-                    onNotificationsClick = {
-                        navController.navigate("notifications")
-                    },
-                    onNotificationSettingsClick = if (profile.isEntrant && !profile.removed) {
-                        { navController.navigate("notificationSettings") }
-                    } else {
-                        null
-                    },
-                    onMessagesClick = {
-                        navController.navigate("messages")
-                    },
-                    onPoliciesClick = {
-                        navController.navigate("policies")
                     }
                 )
-            }
-
-            composable("notificationSettings") {
-                if (!profile.isEntrant || profile.removed) {
-                    Text("Only active entrants can change notification settings.")
-                } else {
-                    NotificationSettingsScreen(
-                        notificationEnabled = profile.notificationEnabled,
-                        isSaving = isSavingNotificationPreference,
-                        saveError = notificationPreferenceError,
-                        onNotificationEnabledChange = { enabled ->
-                            if (!isSavingNotificationPreference) {
-                                isSavingNotificationPreference = true
-                                notificationPreferenceError = ""
-
-                                userProfileRepository.updateNotificationPreference(
-                                    userId = profile.id,
-                                    enabled = enabled,
-                                    onSuccess = {
-                                        onNotificationPreferenceUpdated(profile.id, enabled)
-                                        isSavingNotificationPreference = false
-                                    },
-                                    onFailure = { exception ->
-                                        Log.e(
-                                            "NotificationSettings",
-                                            "Could not save notification preference",
-                                            exception
-                                        )
-                                        notificationPreferenceError =
-                                            "Could not save your preference. Please try again."
-                                        isSavingNotificationPreference = false
-                                    }
-                                )
-                            }
-                        }
-                    )
-                }
             }
 
             // Save personal information and update the app's current profile.
@@ -1014,8 +1044,7 @@ fun AppNavigation(
                                 },
                                 onRegisterCampsiteClick = {
                                     navController.navigate("createCampsite")
-                                },
-                                onViewLotteriesClick = { navController.navigate("ownerLotteries") }
+                                }
                             )
                         }
                     }

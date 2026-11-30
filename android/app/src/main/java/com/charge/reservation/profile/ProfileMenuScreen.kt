@@ -1,152 +1,92 @@
+// Lists the signed-in user's profile destinations and opens Messages from the floating button.
 package com.charge.reservation.profile
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.charge.reservation.R
 
 /**
- * Shows the profile menu.
- *
- * @param isDeletingProfile whether the profile deletion is running
- * @param deleteProfileError error returned by the repository, or empty
- * @param onDeleteProfileConfirmed called after the user confirms deletion
+ * Shows the profile destinations and the Messages shortcut.
+ * @param onPersonalInfoClick opens the personal information form.
+ * @param onNotificationsClick opens received notifications.
+ * @param onSettingsClick opens account and notification settings.
+ * @param onPoliciesClick opens the app's policies.
+ * @param onMessagesClick opens the received messages list.
  */
 @Composable
 fun ProfileMenuScreen(
     onPersonalInfoClick: () -> Unit,
     onNotificationsClick: () -> Unit,
-    onMessagesClick: () -> Unit,
+    onSettingsClick: () -> Unit,
     onPoliciesClick: () -> Unit,
-    onNotificationSettingsClick: (() -> Unit)? = null,
-    isDeletingProfile: Boolean = false,
-    deleteProfileError: String = "",
-    onDeleteProfileConfirmed: () -> Unit = {}
+    onMessagesClick: () -> Unit
 ) {
-    var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    val destinations = listOf(
+        "Personal information" to onPersonalInfoClick,
+        "Notifications" to onNotificationsClick,
+        "Settings" to onSettingsClick,
+        "Policies" to onPoliciesClick
+    )
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .background(colors.surfaceColorAtElevation(2.dp))
     ) {
-        Text(
-            text = "Profile",
-            fontSize = 28.sp
-        )
-
-        OutlinedButton(
-            onClick = onPersonalInfoClick,
-            modifier = Modifier.fillMaxWidth()
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 88.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Personal information")
-        }
-
-        OutlinedButton(
-            onClick = onNotificationsClick,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Notifications")
-        }
-
-        if (onNotificationSettingsClick != null) {
-            OutlinedButton(
-                onClick = onNotificationSettingsClick,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Notification settings")
-            }
-        }
-
-        OutlinedButton(
-            onClick = onMessagesClick,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Messages")
-        }
-
-        OutlinedButton(
-            onClick = onPoliciesClick,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Policies")
-        }
-
-        OutlinedButton(
-            onClick = { showDeleteDialog = true },
-            enabled = !isDeletingProfile,
-            modifier = Modifier.fillMaxWidth(),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
-            colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = MaterialTheme.colorScheme.error
-            )
-        ) {
-            if (isDeletingProfile) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp),
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.error
-                )
-            } else {
-                Text("Delete profile")
-            }
-        }
-
-        if (deleteProfileError.isNotEmpty()) {
-            Text(
-                text = deleteProfileError,
-                color = MaterialTheme.colorScheme.error
-            )
-        }
-    }
-
-    if (showDeleteDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Delete profile?") },
-            text = {
-                Text(
-                    "This permanently deletes your profile. " +
-                        "This cannot be undone."
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteDialog = false
-                        onDeleteProfileConfirmed()
-                    },
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error
-                    )
+            Text("Profile", style = typography.headlineSmall, color = colors.onSurface)
+            for ((label, onClick) in destinations) {
+                OutlinedCard(
+                    onClick = onClick,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.outlinedCardColors(containerColor = colors.surface)
                 ) {
-                    Text("Delete")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) {
-                    Text("Cancel")
+                    Text(
+                        text = label,
+                        modifier = Modifier.padding(16.dp),
+                        style = typography.titleMedium,
+                        color = colors.onSurface
+                    )
                 }
             }
-        )
+        }
+
+        FloatingActionButton(
+            onClick = onMessagesClick,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_message),
+                contentDescription = "Messages"
+            )
+        }
     }
 }

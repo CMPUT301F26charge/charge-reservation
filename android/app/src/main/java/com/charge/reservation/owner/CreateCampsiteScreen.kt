@@ -1,7 +1,11 @@
+// Provides the shared form for registering and editing a campsite listing.
 package com.charge.reservation.owner
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -9,14 +13,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.InputChip
 import androidx.compose.foundation.layout.heightIn
@@ -31,12 +38,12 @@ import java.time.LocalDate
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.height
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 
 import com.charge.reservation.model.Campsite
 import com.charge.reservation.model.AvailabilityDay
+import com.charge.reservation.ui.CampsiteDetailSection
 
 /**
  * Collects a new campsite listing, its nightly availability, and an optional image.
@@ -92,6 +99,7 @@ private fun CampsiteListingForm(
     onSubmit: (Campsite, List<AvailabilityDay>, String?, Set<String>) -> Unit
 ) {
     val isEditing = savedCampsite != null
+    val colors = MaterialTheme.colorScheme
     var name by rememberSaveable(campsiteId) { mutableStateOf(savedCampsite?.name.orEmpty()) }
     var description by rememberSaveable(campsiteId) {
         mutableStateOf(savedCampsite?.description.orEmpty())
@@ -157,270 +165,287 @@ private fun CampsiteListingForm(
 
     Column(
         modifier = Modifier
-            .fillMaxWidth()
+            .fillMaxSize()
+            .background(colors.surfaceColorAtElevation(2.dp))
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ){
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
         Text(
             text = if (isEditing) "Edit campsite" else "Register a campsite",
-            style = MaterialTheme.typography.headlineSmall
+            style = MaterialTheme.typography.titleLarge,
+            color = colors.onSurface
         )
 
-        OutlinedTextField(
-            value = name,
-            onValueChange = {
-                name = it
-                markEdited("name")
-            },
-            label = { Text("Campsite name") },
-            singleLine = true,
-            enabled = !isSaving,
-            modifier = Modifier.fillMaxWidth()
-        )
+        CampsiteDetailSection("Overview") {
+            OutlinedTextField(
+                value = name,
+                onValueChange = {
+                    name = it
+                    markEdited("name")
+                },
+                label = { Text("Campsite name") },
+                singleLine = true,
+                enabled = !isSaving,
+                modifier = Modifier.fillMaxWidth()
+            )
 
-        OutlinedTextField(
-            value = description,
-            onValueChange = {
-                description = it
-                markEdited("description")
-            },
-            label = { Text("Description") },
-            minLines = 2,
-            enabled = !isSaving,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Text("Promotional image (up to 10 MiB)")
-
-        Button(
-            enabled = !isSaving,
-            onClick = {
-                imagePicker.launch(
-                    PickVisualMediaRequest(
-                        ActivityResultContracts.PickVisualMedia.ImageOnly
-                    )
-                )
-            }
-        ) {
-            Text(
-                if (previewImage == null) {
-                    "Choose image"
-                } else {
-                    "Change image"
-                }
+            OutlinedTextField(
+                value = description,
+                onValueChange = {
+                    description = it
+                    markEdited("description")
+                },
+                label = { Text("Description") },
+                minLines = 2,
+                enabled = !isSaving,
+                modifier = Modifier.fillMaxWidth()
             )
         }
 
-        previewImage?.let { image ->
-            AsyncImage(
-                model = image,
-                contentDescription = "Campsite promotional image",
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(180.dp),
-                contentScale = ContentScale.Crop
-            )
+        CampsiteDetailSection("Promotional photo") {
+            Text("Up to 10 MiB")
 
-            TextButton(
+            OutlinedButton(
                 enabled = !isSaving,
                 onClick = {
-                    selectedImageUri = null
-                    removeSavedImage = true
-                    markEdited("promoImageUrls")
+                    imagePicker.launch(
+                        PickVisualMediaRequest(
+                            ActivityResultContracts.PickVisualMedia.ImageOnly
+                        )
+                    )
                 }
             ) {
-                Text("Remove image")
+                Text(
+                    if (previewImage == null) {
+                        "Choose image"
+                    } else {
+                        "Change image"
+                    }
+                )
+            }
+
+            previewImage?.let { image ->
+                AsyncImage(
+                    model = image,
+                    contentDescription = "Campsite promotional image",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(16f / 9f)
+                        .clip(MaterialTheme.shapes.large),
+                    contentScale = ContentScale.Crop
+                )
+
+                TextButton(
+                    enabled = !isSaving,
+                    onClick = {
+                        selectedImageUri = null
+                        removeSavedImage = true
+                        markEdited("promoImageUrls")
+                    }
+                ) {
+                    Text("Remove image")
+                }
             }
         }
 
-        OutlinedTextField(
-            value = location,
-            onValueChange = {
-                location = it
-                markEdited("location")
-            },
-            label = { Text("Location") },
-            singleLine = true,
-            enabled = !isSaving,
-            modifier = Modifier.fillMaxWidth()
-        )
+        CampsiteDetailSection("Location") {
+            OutlinedTextField(
+                value = location,
+                onValueChange = {
+                    location = it
+                    markEdited("location")
+                },
+                label = { Text("Location") },
+                singleLine = true,
+                enabled = !isSaving,
+                modifier = Modifier.fillMaxWidth()
+            )
 
-        OutlinedTextField(
-            value = latitude,
-            onValueChange = {
-                latitude = it
-                markEdited("latitude")
-            },
-            label = { Text("Latitude") },
-            singleLine = true,
-            enabled = !isSaving,
-            modifier = Modifier.fillMaxWidth()
-        )
+            OutlinedTextField(
+                value = latitude,
+                onValueChange = {
+                    latitude = it
+                    markEdited("latitude")
+                },
+                label = { Text("Latitude") },
+                singleLine = true,
+                enabled = !isSaving,
+                modifier = Modifier.fillMaxWidth()
+            )
 
-        OutlinedTextField(
-            value = longitude,
-            onValueChange = {
-                longitude = it
-                markEdited("longitude")
-            },
-            label = { Text("Longitude") },
-            singleLine = true,
-            enabled = !isSaving,
-            modifier = Modifier.fillMaxWidth()
-        )
+            OutlinedTextField(
+                value = longitude,
+                onValueChange = {
+                    longitude = it
+                    markEdited("longitude")
+                },
+                label = { Text("Longitude") },
+                singleLine = true,
+                enabled = !isSaving,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
 
-        OutlinedTextField(
-            value = maxOccupancy,
-            onValueChange = {
-                maxOccupancy = it
-                markEdited("maxOccupancy")
-            },
-            label = { Text("Maximum occupancy") },
-            singleLine = true,
-            enabled = !isSaving,
-            modifier = Modifier.fillMaxWidth()
-        )
+        CampsiteDetailSection("Capacity & price") {
+            OutlinedTextField(
+                value = maxOccupancy,
+                onValueChange = {
+                    maxOccupancy = it
+                    markEdited("maxOccupancy")
+                },
+                label = { Text("Maximum occupancy") },
+                singleLine = true,
+                enabled = !isSaving,
+                modifier = Modifier.fillMaxWidth()
+            )
 
-        OutlinedTextField(
-            value = pricePerNight,
-            onValueChange = {
-                pricePerNight = it
-                markEdited("pricePerNight")
-            },
-            label = { Text("Price per night") },
-            singleLine = true,
-            enabled = !isSaving,
-            modifier = Modifier.fillMaxWidth()
-        )
+            OutlinedTextField(
+                value = pricePerNight,
+                onValueChange = {
+                    pricePerNight = it
+                    markEdited("pricePerNight")
+                },
+                label = { Text("Price per night") },
+                singleLine = true,
+                enabled = !isSaving,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
 
         if (!isEditing) {
-            Button(
-                enabled = !isSaving,
-                onClick = { showCalendar = true }
-            ) {
-                Text("Add available nights")
-            }
+            CampsiteDetailSection("Nightly availability") {
+                OutlinedButton(
+                    enabled = !isSaving,
+                    onClick = { showCalendar = true }
+                ) {
+                    Text("Add available nights")
+                }
 
-            if (availableNights.isNotEmpty()) {
-                Text("Nightly guest capacity")
+                if (availableNights.isNotEmpty()) {
+                    Text("Nightly guest capacity")
 
-                availableNights.forEach { night ->
-                    val maximum = maxOccupancy.trim().toIntOrNull()
-                    val input = nightlyCapacity[night] ?: maxOccupancy.trim()
-                    val capacity = input.trim().toIntOrNull()
+                    availableNights.forEach { night ->
+                        val maximum = maxOccupancy.trim().toIntOrNull()
+                        val input = nightlyCapacity[night] ?: maxOccupancy.trim()
+                        val capacity = input.trim().toIntOrNull()
 
-                    OutlinedTextField(
-                        value = input,
-                        onValueChange = { newValue ->
-                            nightlyCapacity =
-                                HashMap(nightlyCapacity).apply {
-                                    put(night, newValue)
-                                }
-                        },
-                        label = { Text("Guest capacity on $night") },
-                        supportingText = {
-                            Text(
-                                if (maximum == null || maximum <= 0) {
-                                    "Enter a positive maximum occupancy first."
-                                } else {
-                                    "Enter 0 to $maximum guests. 0 means unavailable."
-                                }
-                            )
-                        },
-                        isError = maximum == null ||
-                                maximum <= 0 ||
-                                capacity == null ||
-                                capacity !in 0..maximum,
-                        singleLine = true,
-                        enabled = !isSaving,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                        OutlinedTextField(
+                            value = input,
+                            onValueChange = { newValue ->
+                                nightlyCapacity =
+                                    HashMap(nightlyCapacity).apply {
+                                        put(night, newValue)
+                                    }
+                            },
+                            label = { Text("Guest capacity on $night") },
+                            supportingText = {
+                                Text(
+                                    if (maximum == null || maximum <= 0) {
+                                        "Enter a positive maximum occupancy first."
+                                    } else {
+                                        "Enter 0 to $maximum guests. 0 means unavailable."
+                                    }
+                                )
+                            },
+                            isError = maximum == null ||
+                                    maximum <= 0 ||
+                                    capacity == null ||
+                                    capacity !in 0..maximum,
+                            singleLine = true,
+                            enabled = !isSaving,
+                            modifier = Modifier.fillMaxWidth()
+                        )
 
-                    TextButton(
-                        enabled = !isSaving,
-                        onClick = {
-                            availableNights = availableNights - night
-                            nightlyCapacity =
-                                HashMap(nightlyCapacity).apply {
-                                    remove(night)
-                                }
+                        TextButton(
+                            enabled = !isSaving,
+                            onClick = {
+                                availableNights = availableNights - night
+                                nightlyCapacity =
+                                    HashMap(nightlyCapacity).apply {
+                                        remove(night)
+                                    }
+                            }
+                        ) {
+                            Text("Remove $night")
                         }
-                    ) {
-                        Text("Remove $night")
                     }
                 }
             }
         }
 
-        OutlinedTextField(
-            value = tagInput,
-            onValueChange = { tagInput = it },
-            label = { Text("Tag") },
-            singleLine = true,
-            enabled = !isSaving,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Button(
-            enabled = !isSaving && tagInput.isNotBlank(),
-            onClick = {
-                val enterTag = tagInput.trim()
-
-                if (enterTag.isNotBlank() && enterTag !in tags) {
-                    tags = tags + enterTag
-                    markEdited("tags")
-                }
-
-                tagInput = ""
-            }
-        ) {
-            Text("Add tag")
-        }
-
-        if (tags.isNotEmpty()) {
-            Text("Added tags (tap to remove)")
-        }
-
-        tags.forEach { tag ->
-            InputChip(
-                selected = true,
+        CampsiteDetailSection("Tags") {
+            OutlinedTextField(
+                value = tagInput,
+                onValueChange = { tagInput = it },
+                label = { Text("Tag") },
+                singleLine = true,
                 enabled = !isSaving,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            OutlinedButton(
+                enabled = !isSaving && tagInput.isNotBlank(),
                 onClick = {
-                    tags = tags - tag
-                    markEdited("tags")
+                    val enterTag = tagInput.trim()
+
+                    if (enterTag.isNotBlank() && enterTag !in tags) {
+                        tags = tags + enterTag
+                        markEdited("tags")
+                    }
+
+                    tagInput = ""
+                }
+            ) {
+                Text("Add tag")
+            }
+
+            if (tags.isNotEmpty()) {
+                Text("Added tags (tap to remove)")
+            }
+
+            tags.forEach { tag ->
+                InputChip(
+                    selected = true,
+                    enabled = !isSaving,
+                    onClick = {
+                        tags = tags - tag
+                        markEdited("tags")
+                    },
+                    label = {Text(tag)},
+                    trailingIcon = {Text("x")}
+                )
+            }
+        }
+
+        CampsiteDetailSection("Rules & cancellation") {
+            OutlinedTextField(
+                value = rules,
+                onValueChange = {
+                    rules = it
+                    markEdited("rules")
                 },
-                label = {Text(tag)},
-                trailingIcon = {Text("x")}
+                label = { Text("Rules") },
+                minLines = 2,
+                enabled = !isSaving,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            OutlinedTextField(
+                value = cancellationPolicy,
+                onValueChange = {
+                    cancellationPolicy = it
+                    markEdited("cancellationPolicy")
+                },
+                label = { Text("Cancellation policy") },
+                minLines = 2,
+                enabled = !isSaving,
+                modifier = Modifier.fillMaxWidth()
             )
         }
 
-        OutlinedTextField(
-            value = rules,
-            onValueChange = {
-                rules = it
-                markEdited("rules")
-            },
-            label = { Text("Rules") },
-            minLines = 2,
-            enabled = !isSaving,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        OutlinedTextField(
-            value = cancellationPolicy,
-            onValueChange = {
-                cancellationPolicy = it
-                markEdited("cancellationPolicy")
-            },
-            label = { Text("Cancellation policy") },
-            minLines = 2,
-            enabled = !isSaving,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        if(errorMessage.isNotEmpty()) {
+        if (errorMessage.isNotEmpty()) {
             Text(
                 text = errorMessage,
                 color = MaterialTheme.colorScheme.error
@@ -428,6 +453,7 @@ private fun CampsiteListingForm(
         }
 
         Button(
+            modifier = Modifier.fillMaxWidth(),
             enabled = !isSaving,
             onClick = {
                 val enterTags = (tags + tagInput.trim()).filter { it.isNotEmpty() }.distinct()

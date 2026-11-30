@@ -1,6 +1,9 @@
-﻿package com.charge.reservation.owner
+﻿// Lists an owner's bookings and opens reservation details and rejection confirmation.
+package com.charge.reservation.owner
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -13,6 +16,8 @@ import com.charge.reservation.model.Reservation
 import com.charge.reservation.model.ReservationStatus
 import com.charge.reservation.repository.ReservationRepository
 import com.charge.reservation.reservation.ReservationDetailsScreen
+import com.charge.reservation.reservation.bookingCampsiteName
+import com.charge.reservation.ui.CampsiteDetailSection
 import java.time.LocalDate
 
 /**
@@ -26,6 +31,12 @@ enum class OwnerReservationCategory {
  * Classifies reservations by their status and checkout date.
  */
 object OwnerReservationFilter {
+    /**
+     * Returns the matching reservations in check-in order.
+     * @param reservations the owner's reservation records.
+     * @param category the group to show.
+     * @param today the local date used to separate active and past stays.
+     */
     fun filter(
         reservations: List<Reservation>,
         category: OwnerReservationCategory,
@@ -53,7 +64,7 @@ object OwnerReservationFilter {
 
 /**
  * Lists reservations for the current owner's campsites and opens their details.
- * The owner can reject upcoming confirmed reservations after confirmation.
+ * Displays guest names when available and allows the owner to reject upcoming stays.
  *
  * @param ownerId Firebase UID of the current owner.
  * @param campsites Campsites to display after filtering by [ownerId].
@@ -63,6 +74,8 @@ fun OwnerReservationsScreen(
     ownerId: String,
     campsites: List<Campsite>
 ) {
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
     val repository = remember { ReservationRepository() }
     val ownedCampsites = campsites.filter {
         it.ownerId == ownerId
@@ -128,25 +141,25 @@ fun OwnerReservationsScreen(
         ReservationDetailsScreen(
             reservation = reservation,
             campsiteName = reservation?.let {
-                campsiteNames[it.campsiteId] ?: it.campsiteId
-            } ?: "Unknown campsite",
+                campsiteNames.bookingCampsiteName(it.campsiteId)
+            } ?: "Campsite unavailable",
             onBackClick = { detailsReservationId = null }
         )
         return
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.surfaceColorAtElevation(2.dp))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
-            "Owner reservations",
-            style = MaterialTheme.typography.headlineSmall
-        )
+        Text("Owner reservations", style = typography.headlineSmall, color = colors.onSurface)
 
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             OwnerReservationCategory.entries.forEach { item ->
                 FilterChip(
@@ -166,14 +179,14 @@ fun OwnerReservationsScreen(
         }
 
         actionError?.let {
-            Text(it, color = MaterialTheme.colorScheme.error)
+            Text(it, color = colors.error)
         }
 
         when {
             loadError != null -> {
                 Text(
                     loadError.orEmpty(),
-                    color = MaterialTheme.colorScheme.error
+                    color = colors.error
                 )
                 Button(onClick = { retry++ }) {
                     Text("Retry")
@@ -194,59 +207,56 @@ fun OwnerReservationsScreen(
                             "No past reservations."
                         OwnerReservationCategory.CANCELLED ->
                             "No cancelled or rejected reservations."
-                    }
+                    },
+                    color = colors.onSurfaceVariant
                 )
             }
 
             else -> {
                 LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     items(visibleReservations, key = { it.id }) { reservation ->
-                        Card(
-                            onClick = { detailsReservationId = reservation.id },
-                            modifier = Modifier.fillMaxWidth()
+                        CampsiteDetailSection(
+                            title = campsiteNames.bookingCampsiteName(reservation.campsiteId),
+                            modifier = Modifier.clickable(onClickLabel = "Open reservation details") {
+                                detailsReservationId = reservation.id
+                            }
                         ) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            Text("Reservation: ${reservation.id}")
+                            val guestName = reservation.entrantDisplayName?.trim()
+                                ?.takeIf { it.isNotEmpty() } ?: "Name unavailable"
+                            Text("Guest: $guestName")
+                            Text("Check-in: ${reservation.checkInDate}")
+                            Text("Check-out: ${reservation.checkOutDate}")
+                            Text("Guests: ${reservation.guestCount ?: 0}")
+                            Text("Status: ${reservation.status.name}")
+                            if (category == OwnerReservationCategory.CANCELLED) {
+                                reservation.statusChangedAt?.let { changedAt ->
+                                    Text("Status changed on: $changedAt")
+                                }
+                            }
+
+                            reservation.statusChangeReason?.let {
+                                Text("Reason: $it")
+                            }
+
+                            if (
+                                reservation.status ==
+                                    ReservationStatus.CONFIRMED &&
+                                reservation.checkInDate
+                                    ?.isAfter(LocalDate.now()) == true
                             ) {
-                                Text(
-                                    campsiteNames[reservation.campsiteId]
-                                        ?: reservation.campsiteId,
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                                Text("Reservation: ${reservation.id}")
-                                Text("Entrant: ${reservation.entrantId}")
-                                Text("Check-in: ${reservation.checkInDate}")
-                                Text("Check-out: ${reservation.checkOutDate}")
-                                Text("Guests: ${reservation.guestCount ?: 0}")
-                                Text("Status: ${reservation.status.name}")
-                                if (category == OwnerReservationCategory.CANCELLED) {
-                                    reservation.statusChangedAt?.let { changedAt ->
-                                        Text("Status changed on: $changedAt")
+                                OutlinedButton(
+                                    enabled = !submitting,
+                                    onClick = {
+                                        actionError = null
+                                        selected = reservation
                                     }
-                                }
-
-                                reservation.statusChangeReason?.let {
-                                    Text("Reason: $it")
-                                }
-
-                                if (
-                                    reservation.status ==
-                                        ReservationStatus.CONFIRMED &&
-                                    reservation.checkInDate
-                                        ?.isAfter(LocalDate.now()) == true
                                 ) {
-                                    OutlinedButton(
-                                        enabled = !submitting,
-                                        onClick = {
-                                            actionError = null
-                                            selected = reservation
-                                        }
-                                    ) {
-                                        Text("Reject reservation")
-                                    }
+                                    Text("Reject reservation")
                                 }
                             }
                         }
@@ -262,6 +272,8 @@ fun OwnerReservationsScreen(
                 if (!submitting) selected = null
             },
             title = { Text("Reject reservation?") },
+            shape = MaterialTheme.shapes.large,
+            containerColor = colors.surface,
             text = {
                 Text(
                     "This will reject the reservation and restore " +
@@ -289,7 +301,7 @@ fun OwnerReservationsScreen(
                         )
                     }
                 ) {
-                    Text(if (submitting) "Rejecting..." else "Reject")
+                    Text(if (submitting) "Rejecting..." else "Reject", color = colors.error)
                 }
             },
             dismissButton = {

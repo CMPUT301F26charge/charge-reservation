@@ -1,3 +1,4 @@
+// Defines the saved reservation shared by entrants and campsite owners.
 package com.charge.reservation.model
 
 import java.time.LocalDate
@@ -21,6 +22,7 @@ import java.time.Instant
  * @property statusChangedAt the instant when the current status was set
  * @property statusChangeReason the reason for cancellation or rejection,
  * or null if no reason was recorded
+ * @property entrantDisplayName the entrant's name at booking time, or null for an older reservation
  */
 data class Reservation (
     val id: String = "",
@@ -35,5 +37,6 @@ data class Reservation (
 
     val status: ReservationStatus = ReservationStatus.CONFIRMED,
     val statusChangedAt: Instant? = null,
-    val statusChangeReason: String? = null
+    val statusChangeReason: String? = null,
+    val entrantDisplayName: String? = null
 )

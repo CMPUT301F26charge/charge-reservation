@@ -1,3 +1,4 @@
+// Presents a booking outcome and can open the resulting reservation.
 package com.charge.reservation.reservation
 
 import androidx.compose.foundation.layout.Arrangement
@@ -6,7 +7,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -32,18 +36,21 @@ sealed interface BookingResult {
 /**
  * Displays a successful reservation or a booking failure.
  *
- * Outstanding: Connect this screen to the team's reservation
- * creation flow and the active reservations data source.
+ * @param result the booking outcome to display.
+ * @param onDoneClick closes the outcome screen.
+ * @param onViewBooking opens a confirmed reservation using its ID when provided.
  */
 @Composable
 fun ReservationConfirmationScreen(
     result: BookingResult,
-    onDoneClick: () -> Unit
+    onDoneClick: () -> Unit,
+    onViewBooking: ((reservationId: String) -> Unit)? = null
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
+            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -72,6 +79,15 @@ fun ReservationConfirmationScreen(
                     Text("Check-in: ${reservation.checkInDate}")
                     Text("Check-out: ${reservation.checkOutDate}")
                     Text("Status: ${reservation.status}")
+
+                    if (onViewBooking != null) {
+                        OutlinedButton(
+                            onClick = { onViewBooking(reservation.id) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("View booking")
+                        }
+                    }
                 }
             }
 
