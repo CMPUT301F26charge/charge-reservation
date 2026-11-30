@@ -223,6 +223,11 @@ fun ReservationMessagingScreen(campsiteId: String) {
     }
 }
 
+/**
+ * Displays reservation messages in receipt order, or message logs for an administrator.
+ * @param userId identifies the recipient when displaying a personal inbox.
+ * @param admin whether to display the administrator's message logs.
+ */
 @Composable
 fun ReservationMessagesScreen(userId: String, admin: Boolean = false) {
     val db = remember { FirebaseFirestore.getInstance() }
@@ -254,29 +259,44 @@ fun ReservationMessagesScreen(userId: String, admin: Boolean = false) {
         onDispose { listener.remove() }
     }
 
+    val colors = MaterialTheme.colorScheme
+
     Column(
-        Modifier.fillMaxSize().padding(16.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.surfaceColorAtElevation(2.dp))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
             if (admin) "Message logs" else "Messages",
-            style = MaterialTheme.typography.headlineSmall
+            style = MaterialTheme.typography.titleLarge,
+            color = colors.onSurface
         )
 
-        if (errorText.isNotBlank()) Text(errorText)
+        if (errorText.isNotBlank()) Text(errorText, color = colors.error)
 
         if (loading) {
             CircularProgressIndicator()
         } else if (messages.isEmpty()) {
-            Text("No messages.")
+            Text("No messages.", color = colors.onSurfaceVariant)
         }
 
         LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             items(messages) { message ->
-                Card(Modifier.fillMaxWidth()) {
-                    Text(message, Modifier.padding(16.dp))
+                OutlinedCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.outlinedCardColors(
+                        containerColor = colors.surface,
+                        contentColor = colors.onSurfaceVariant
+                    )
+                ) {
+                    Text(message, modifier = Modifier.padding(16.dp))
                 }
             }
         }

@@ -70,7 +70,7 @@ fun AppBottomBar(
         "createLottery/{campsiteId}" -> "ownerCampsites"
 
         "personalInfo",
-        "notificationSettings",
+        "settings",
         "messages",
         "policies" -> "profile"
 
